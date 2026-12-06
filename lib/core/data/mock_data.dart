@@ -3,9 +3,9 @@ import '../models/course.dart';
 
 /// بيانات تجريبية - تتبدل ببيانات حقيقية من السيرفر لاحقاً.
 
-/// خليها true لتجرب كل الدروس (فيديو، PDF، بث).
-/// خليها false لتشوف الدروس المقفلة لغير المشتركين.
-const demoUnlockAll = true;
+/// للتجربة فقط: true يفتح كل الدروس بدون شراء.
+/// الوضع الطبيعي false: الدروس مقفلة حتى تشتري الدورة.
+const demoUnlockAll = false;
 
 /// الطالب الحالي (للعلامة المائية)
 const mockUserName = 'سارة بن علي';
@@ -369,4 +369,9 @@ final List<Lesson> allLessons = [
 Lesson findLesson(String id) =>
     allLessons.firstWhere((l) => l.id == id, orElse: () => allLessons.first);
 
-bool isUnlocked(Lesson l) => demoUnlockAll || l.free;
+/// الدرس مفتوح إذا كان مجانياً أو اشترى الطالب الدورة
+bool isUnlocked(Lesson l, {bool purchased = false}) =>
+    demoUnlockAll || purchased || l.free;
+
+int totalLessons(String courseId) =>
+    chaptersFor(courseId).fold<int>(0, (s, c) => s + c.lessons.length);

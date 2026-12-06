@@ -6,6 +6,7 @@ import '../../core/data/mock_data.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/course.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/lesson_widgets.dart';
 
 /// الشاشة 12: مشغل الفيديو

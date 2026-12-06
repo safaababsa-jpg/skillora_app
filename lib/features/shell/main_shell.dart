@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/app_colors.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/providers/notifications_provider.dart';
 import '../../core/widgets/course_widgets.dart';
 
 /// الهيكل الرئيسي: شريط التنقل السفلي (5 أقسام)
-class MainShell extends StatelessWidget {
+class MainShell extends ConsumerWidget {
   final StatefulNavigationShell shell;
   const MainShell({super.key, required this.shell});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(unreadCountProvider);
     final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
@@ -63,8 +66,16 @@ class MainShell extends StatelessWidget {
                 label: context.tr('navMyCourses'),
               ),
               NavigationDestination(
-                icon: const Icon(Icons.notifications_outlined),
-                selectedIcon: const Icon(Icons.notifications_rounded),
+                icon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text('$unread'),
+                  child: const Icon(Icons.notifications_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text('$unread'),
+                  child: const Icon(Icons.notifications_rounded),
+                ),
                 label: context.tr('navNotifications'),
               ),
               NavigationDestination(

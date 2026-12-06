@@ -1,6 +1,4 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/otp_screen.dart';
@@ -8,53 +6,25 @@ import '../../features/auth/register_screen.dart';
 import '../../features/course/course_details_screen.dart';
 import '../../features/course/live_screen.dart';
 import '../../features/course/pdf_viewer_screen.dart';
+import '../../features/course/rate_course_screen.dart';
 import '../../features/course/video_lesson_screen.dart';
 import '../../features/home/categories_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/home/search_screen.dart';
+import '../../features/learning/certificate_screen.dart';
+import '../../features/learning/course_progress_screen.dart';
+import '../../features/learning/my_courses_screen.dart';
 import '../../features/onboarding/account_type_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
+import '../../features/notifications/notifications_screen.dart';
 import '../../features/onboarding/splash_screen.dart';
+import '../../features/payment/checkout_screen.dart';
+import '../../features/payment/payment_method_screen.dart';
+import '../../features/payment/payment_success_screen.dart';
+import '../../features/profile/profile_screen.dart';
 import '../../features/shell/main_shell.dart';
 import '../data/mock_data.dart';
-import '../l10n/app_strings.dart';
 import '../models/course.dart';
-import '../widgets/app_back_button.dart';
-import '../widgets/settings_buttons.dart';
-
-/// شاشة مؤقتة للأقسام اللي لسه ما بنيناهاش
-class _Placeholder extends StatelessWidget {
-  final String titleKey;
-  final IconData icon;
-  final bool showBack;
-  const _Placeholder({
-    required this.titleKey,
-    required this.icon,
-    this.showBack = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: showBack ? const AppBackButton() : null,
-        automaticallyImplyLeading: showBack,
-        title: Text(context.tr(titleKey)),
-        actions: const [LanguageButton(), ThemeButton()],
-      ),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 12),
-            Text(context.tr('comingSoon')),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 final appRouter = GoRouter(
   initialLocation: '/',
@@ -93,28 +63,19 @@ final appRouter = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/my-courses',
-            builder: (_, __) => const _Placeholder(
-              titleKey: 'navMyCourses',
-              icon: Icons.play_circle_rounded,
-            ),
+            builder: (_, __) => const MyCoursesScreen(),
           ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/notifications',
-            builder: (_, __) => const _Placeholder(
-              titleKey: 'navNotifications',
-              icon: Icons.notifications_rounded,
-            ),
+            builder: (_, __) => const NotificationsScreen(),
           ),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/profile',
-            builder: (_, __) => const _Placeholder(
-              titleKey: 'navProfile',
-              icon: Icons.person_rounded,
-            ),
+            builder: (_, __) => const ProfileScreen(),
           ),
         ]),
       ],
@@ -149,14 +110,40 @@ final appRouter = GoRouter(
         }
       },
     ),
-    // مؤقتاً - نبنيها في الخطوة 7 (الدفع)
+    // تقييم الدورة (للمشترين فقط)
+    GoRoute(
+      path: '/rate/:id',
+      builder: (_, state) =>
+          RateCourseScreen(courseId: state.pathParameters['id'] ?? '1'),
+    ),
+    // الدفع
     GoRoute(
       path: '/checkout/:id',
-      builder: (_, __) => const _Placeholder(
-        titleKey: 'subscribeNow',
-        icon: Icons.payments_rounded,
-        showBack: true,
+      builder: (_, state) =>
+          CheckoutScreen(courseId: state.pathParameters['id'] ?? '1'),
+    ),
+    GoRoute(
+      path: '/payment-method/:id',
+      builder: (_, state) =>
+          PaymentMethodScreen(courseId: state.pathParameters['id'] ?? '1'),
+    ),
+    GoRoute(
+      path: '/payment-success/:id',
+      builder: (_, state) => PaymentSuccessScreen(
+        courseId: state.pathParameters['id'] ?? '1',
+        method: state.uri.queryParameters['m'] ?? 'cib',
       ),
+    ),
+    // التعلم
+    GoRoute(
+      path: '/progress/:id',
+      builder: (_, state) =>
+          CourseProgressScreen(courseId: state.pathParameters['id'] ?? '1'),
+    ),
+    GoRoute(
+      path: '/certificate/:id',
+      builder: (_, state) =>
+          CertificateScreen(courseId: state.pathParameters['id'] ?? '1'),
     ),
   ],
 );

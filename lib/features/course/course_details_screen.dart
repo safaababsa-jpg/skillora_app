@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/app_colors.dart';
 import '../../core/data/mock_data.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/course.dart';
+import '../../core/providers/learning_provider.dart';
+import '../../core/providers/reviews_provider.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/lesson_widgets.dart';
@@ -105,7 +108,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        if (_tab == 0) const _AboutTab(),
+                        if (_tab == 0) _AboutTab(course: course),
                         if (_tab == 1)
                           _ContentTab(course: course, chapters: chapters),
                         if (_tab == 2) _TeacherTab(course: course),
@@ -218,7 +221,8 @@ class _Stat extends StatelessWidget {
 }
 
 class _AboutTab extends StatelessWidget {
-  const _AboutTab();
+  final Course course;
+  const _AboutTab({required this.course});
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +254,104 @@ class _AboutTab extends StatelessWidget {
               ],
             ),
           ),
+        const SizedBox(height: 10),
+        _RateCard(course: course),
       ],
+    );
+  }
+}
+
+/// تقييم الدورة: للمشترين فقط (نجوم + تعليق)
+class _RateCard extends ConsumerWidget {
+  final Course course;
+  const _RateCard({required this.course});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final purchased = ref.watch(learningProvider).isPurchased(course.id);
+    final review = ref.watch(reviewsProvider)[course.id];
+
+    Widget content;
+    if (!purchased) {
+      content = Row(
+        children: [
+          Icon(Icons.lock_outline_rounded, size: 18, color: context.subText),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.tr('reviewBuyersOnly'),
+              style: TextStyle(fontSize: 12.5, color: context.subText),
+            ),
+          ),
+        ],
+      );
+    } else if (review == null) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.tr('rateCourse'),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push('/rate/${course.id}'),
+              icon: const Icon(Icons.star_rounded, color: AppColors.star),
+              label: Text(context.tr('rateCourse')),
+            ),
+          ),
+        ],
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  context.tr('myReview'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+              for (var i = 1; i <= 5; i++)
+                Icon(
+                  i <= review.stars
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  color: AppColors.star,
+                  size: 20,
+                ),
+            ],
+          ),
+          if (review.comment.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(review.comment, style: const TextStyle(height: 1.6)),
+          ],
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: () => context.push('/rate/${course.id}'),
+              child: Text(context.tr('updateReview')),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: content,
     );
   }
 }
@@ -355,12 +456,56 @@ class _TeacherTab extends StatelessWidget {
   }
 }
 
-class _BottomBar extends StatelessWidget {
+class _EnrolledBar extends StatelessWidget {
+  final Course course;
+  const _EnrolledBar({required this.course});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(top: BorderSide(color: context.borderColor)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            const Icon(Icons.verified_rounded, color: AppColors.success),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.tr('alreadyEnrolled'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: () => context.push('/progress/${course.id}'),
+                child: Text(context.tr('continueLearning')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomBar extends ConsumerWidget {
   final Course course;
   const _BottomBar({required this.course});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(learningProvider).isPurchased(course.id)) {
+      return _EnrolledBar(course: course);
+    }
     final cur = context.tr('currency');
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),

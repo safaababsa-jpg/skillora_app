@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../core/app_colors.dart';
+import '../../core/data/mock_teacher.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../core/providers/teacher_provider.dart';
+import '../../core/widgets/course_widgets.dart';
+import '../../core/widgets/settings_buttons.dart';
+
+/// دورات الأستاذ + زر إنشاء دورة
+class TeacherCoursesScreen extends ConsumerWidget {
+  const TeacherCoursesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(teacherCoursesProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.tr('navMyCourses')),
+        actions: const [LanguageButton(), ThemeButton()],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push('/teacher/create'),
+        backgroundColor: AppColors.accent,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add_rounded),
+        label: Text(context.tr('tCreateCourse')),
+      ),
+      body: list.isEmpty
+          ? Center(
+              child: Text(
+                context.tr('tNoCourses'),
+                style: TextStyle(color: context.subText),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+              itemCount: list.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, i) => TeacherCourseTile(course: list[i]),
+            ),
+    );
+  }
+}
+
+class TeacherCourseTile extends ConsumerWidget {
+  final TeacherCourse course;
+  const TeacherCourseTile({super.key, required this.course});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final statusColor = course.published ? AppColors.success : AppColors.warning;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.borderColor),
+      ),
+      child: Row(
+        children: [
+          CourseThumb(
+            categoryId: course.categoryId,
+            width: 72,
+            height: 72,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  course.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context
+                      .tr('tStudentsCount')
+                      .replaceAll('{n}', '${course.students}'),
+                  style: TextStyle(fontSize: 12, color: context.subText),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      '${formatAmount(course.price)} ${context.tr('currency')}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        context.tr(course.published ? 'tPublished' : 'tDraft'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: course.published,
+            onChanged: (_) => ref
+                .read(teacherCoursesProvider.notifier)
+                .togglePublished(course.id),
+          ),
+        ],
+      ),
+    );
+  }
+}

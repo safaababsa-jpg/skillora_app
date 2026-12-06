@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../app_colors.dart';
 import '../data/mock_data.dart';
 import '../l10n/app_strings.dart';
 import '../models/course.dart';
+import '../providers/learning_provider.dart';
 import 'course_widgets.dart';
 
 IconData lessonIcon(LessonType t) {
@@ -47,7 +49,7 @@ String lessonSubtitle(BuildContext c, Lesson l) {
 }
 
 /// سطر درس (يفتح الفيديو أو PDF أو البث حسب النوع)
-class LessonListTile extends StatelessWidget {
+class LessonListTile extends ConsumerWidget {
   final Course course;
   final Lesson lesson;
   final bool current;
@@ -62,8 +64,11 @@ class LessonListTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final unlocked = isUnlocked(lesson);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final learning = ref.watch(learningProvider);
+    final purchased = learning.isPurchased(course.id);
+    final done = learning.isDone(course.id, lesson.id);
+    final unlocked = isUnlocked(lesson, purchased: purchased);
     final color = lessonColor(lesson.type);
     final primary = Theme.of(context).colorScheme.primary;
 
@@ -75,6 +80,11 @@ class LessonListTile extends StatelessWidget {
             SnackBar(content: Text(context.tr('lockedMsg'))),
           );
           return;
+        }
+        if (purchased) {
+          ref
+              .read(learningProvider.notifier)
+              .completeLesson(course.id, lesson.id);
         }
         final path = '/lesson/${course.id}/${lesson.id}';
         if (replace) {
@@ -121,11 +131,18 @@ class LessonListTile extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              unlocked ? Icons.chevron_right_rounded : Icons.lock_rounded,
-              size: unlocked ? 22 : 18,
-              color: context.subText,
-            ),
+            if (done)
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 22,
+                color: AppColors.success,
+              )
+            else
+              Icon(
+                unlocked ? Icons.chevron_right_rounded : Icons.lock_rounded,
+                size: unlocked ? 22 : 18,
+                color: context.subText,
+              ),
           ],
         ),
       ),
