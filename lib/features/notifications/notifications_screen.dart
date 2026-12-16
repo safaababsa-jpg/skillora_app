@@ -8,6 +8,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers/notifications_provider.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
+import '../../core/widgets/state_widgets.dart';
 
 /// الشاشة 23: الإشعارات (الكل / المهام / العروض)
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -77,22 +78,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             const SizedBox(height: 8),
           Expanded(
             child: items.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.notifications_none_rounded,
-                          size: 72,
-                          color: context.subText,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          context.tr('noNotifications'),
-                          style: TextStyle(color: context.subText),
-                        ),
-                      ],
-                    ),
+                ? EmptyState(
+                    icon: Icons.notifications_none_rounded,
+                    text: context.tr('noNotifications'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),

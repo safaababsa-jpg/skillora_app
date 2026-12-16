@@ -119,7 +119,8 @@ const categories = <Category>[
 Category categoryById(String id) =>
     categories.firstWhere((c) => c.id == id, orElse: () => categories.first);
 
-const courses = <Course>[
+/// دورات تجريبية (تُستعمل عند غياب Supabase أو إذا كان الكتالوج فارغاً)
+const mockCourses = <Course>[
   Course(
     id: '1',
     title: 'البرمجة بلغة Python',
@@ -290,6 +291,15 @@ const courses = <Course>[
   ),
 ];
 
+/// الكتالوج الحالي: تجريبي افتراضياً، ويُستبدل ببيانات Supabase بعد تحميلها
+List<Course> courses = List<Course>.of(mockCourses);
+Map<String, List<Chapter>> _chaptersByCourse = {};
+
+void setCatalog(List<Course> list, Map<String, List<Chapter>> chapters) {
+  courses = list;
+  _chaptersByCourse = chapters;
+}
+
 Course courseById(String id) =>
     courses.firstWhere((c) => c.id == id, orElse: () => courses.first);
 
@@ -360,11 +370,15 @@ const sampleChapters = <Chapter>[
   ),
 ];
 
-List<Chapter> chaptersFor(String courseId) => sampleChapters;
+List<Chapter> chaptersFor(String courseId) =>
+    _chaptersByCourse[courseId] ?? sampleChapters;
 
-final List<Lesson> allLessons = [
-  for (final c in sampleChapters) ...c.lessons,
-];
+/// كل الدروس المعروفة (التجريبية + المحمّلة من السيرفر) - للبحث بالمعرّف
+List<Lesson> get allLessons => [
+      for (final c in sampleChapters) ...c.lessons,
+      for (final chapters in _chaptersByCourse.values)
+        for (final c in chapters) ...c.lessons,
+    ];
 
 Lesson findLesson(String id) =>
     allLessons.firstWhere((l) => l.id == id, orElse: () => allLessons.first);

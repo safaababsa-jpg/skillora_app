@@ -5,6 +5,7 @@ import '../../core/data/mock_teacher.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
+import '../../core/widgets/state_widgets.dart';
 
 /// الشاشة 28: إدارة الطلاب (بحث + تصفية حسب الدورة)
 class StudentsScreen extends StatefulWidget {
@@ -78,11 +79,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
           ),
           Expanded(
             child: items.isEmpty
-                ? Center(
-                    child: Text(
-                      context.tr('tNoStudents'),
-                      style: TextStyle(color: context.subText),
-                    ),
+                ? EmptyState(
+                    icon: Icons.groups_outlined,
+                    text: context.tr('tNoStudents'),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),

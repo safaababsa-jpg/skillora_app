@@ -6,6 +6,8 @@ import '../../core/data/mock_data.dart';
 import '../../core/data/mock_teacher.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/teacher_provider.dart';
+import '../../core/repositories/auth_repository.dart';
+import '../../core/providers/verification_provider.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
 import '../../core/widgets/simple_line_chart.dart';
@@ -20,6 +22,8 @@ class TeacherHomeScreen extends ConsumerWidget {
     final list = ref.watch(teacherCoursesProvider);
     final students = list.fold<int>(0, (a, c) => a + c.students);
     final cur = context.tr('currency');
+    final verif = ref.watch(verificationProvider).status;
+    final userName = ref.watch(authRepositoryProvider).currentName ?? mockUserName;
     final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
@@ -31,7 +35,7 @@ class TeacherHomeScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           Text(
-            context.tr('tHello').replaceAll('{n}', mockUserName),
+            context.tr('tHello').replaceAll('{n}', userName),
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
           ),
           const SizedBox(height: 4),
@@ -40,6 +44,44 @@ class TeacherHomeScreen extends ConsumerWidget {
             style: TextStyle(fontSize: 13, color: context.subText),
           ),
           const SizedBox(height: 16),
+          if (verif != VerifStatus.approved) ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => context.push('/teacher/verify'),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.warning.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.verified_user_outlined,
+                      color: AppColors.warning,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        verif == VerifStatus.none
+                            ? context.tr('tVerifyBannerNone')
+                            : context.tr(verifLabelKey(verif)),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: context.subText),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: [
               Expanded(

@@ -1,21 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/repositories/auth_repository.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/button_spinner.dart';
 import '../../core/widgets/settings_buttons.dart';
 
 /// الشاشتان 4 و 5: إنشاء حساب (طالب / أستاذ)
-class RegisterScreen extends StatefulWidget {
+class RegisterScreen extends ConsumerStatefulWidget {
   final String role; // 'student' | 'teacher'
   const RegisterScreen({super.key, required this.role});
 
   @override
-  State<RegisterScreen> createState() => _RegisterScreenState();
+  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen> {
+class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _email = TextEditingController();
@@ -24,12 +27,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _pass = TextEditingController();
   final _confirm = TextEditingController();
 
+  bool _busy = false;
+
   bool get _isTeacher => widget.role == 'teacher';
 
-  void _submit() {
-    if (_formKey.currentState!.validate()) {
-      context.push('/otp');
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final res = await ref.read(authRepositoryProvider).signUp(
+          email: _email.text,
+          password: _pass.text,
+          fullName: _name.text,
+          role: widget.role,
+          phone: _isTeacher ? _phone.text : null,
+          specialization: _isTeacher ? _spec.text : null,
+        );
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (!res.ok) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.tr(res.errorKey!))));
+      return;
     }
+    context.push(
+      Uri(path: '/otp', queryParameters: {'email': _email.text.trim()})
+          .toString(),
+    );
   }
 
   @override
@@ -111,8 +135,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: _submit,
-                  child: Text(context.tr('createAccount')),
+                  onPressed: _busy ? null : _submit,
+                  child: _busy
+                      ? const ButtonSpinner()
+                      : Text(context.tr('createAccount')),
                 ),
                 const SizedBox(height: 12),
                 Row(

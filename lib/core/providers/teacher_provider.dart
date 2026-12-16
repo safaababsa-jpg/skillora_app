@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/supabase_config.dart';
 import '../data/mock_data.dart';
 import '../data/mock_teacher.dart';
+import '../repositories/catalog_repository.dart';
 import 'settings_provider.dart';
 
 /// دورات الأستاذ (منشورة أو مسودة) - تُحفظ محلياً الآن.
@@ -11,6 +13,11 @@ class TeacherCoursesNotifier extends Notifier<List<TeacherCourse>> {
 
   @override
   List<TeacherCourse> build() {
+    // الوضع الحقيقي: القائمة تأتي من Supabase
+    if (SupabaseConfig.isConfigured) {
+      Future.microtask(refreshFromServer);
+      return const [];
+    }
     final raw = _prefs.getString('t_courses');
     if (raw != null) {
       try {
@@ -44,10 +51,33 @@ class TeacherCoursesNotifier extends Notifier<List<TeacherCourse>> {
 
   void add(TeacherCourse course) => _save([course, ...state]);
 
-  void togglePublished(String id) => _save([
+  /// تحميل دورات الأستاذ من السيرفر
+  Future<void> refreshFromServer() async {
+    final list = await ref.read(catalogRepositoryProvider).fetchMyCourses();
+    if (list != null) state = list;
+  }
+
+  /// نشر / إلغاء نشر دورة. يرجع false إذا فشلت العملية.
+  Future<bool> togglePublished(String id) async {
+    final index = state.indexWhere((c) => c.id == id);
+    if (index < 0) return false;
+    final next = !state[index].published;
+
+    if (SupabaseConfig.isConfigured) {
+      final ok = await ref.read(catalogRepositoryProvider).setPublished(id, next);
+      if (!ok) return false;
+      state = [
         for (final c in state)
-          if (c.id == id) c.copyWith(published: !c.published) else c,
-      ]);
+          if (c.id == id) c.copyWith(published: next) else c,
+      ];
+      return true;
+    }
+    _save([
+      for (final c in state)
+        if (c.id == id) c.copyWith(published: next) else c,
+    ]);
+    return true;
+  }
 }
 
 final teacherCoursesProvider =

@@ -7,6 +7,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers/teacher_provider.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
+import '../../core/widgets/state_widgets.dart';
 
 /// دورات الأستاذ + زر إنشاء دورة
 class TeacherCoursesScreen extends ConsumerWidget {
@@ -29,11 +30,9 @@ class TeacherCoursesScreen extends ConsumerWidget {
         label: Text(context.tr('tCreateCourse')),
       ),
       body: list.isEmpty
-          ? Center(
-              child: Text(
-                context.tr('tNoCourses'),
-                style: TextStyle(color: context.subText),
-              ),
+          ? EmptyState(
+              icon: Icons.video_library_outlined,
+              text: context.tr('tNoCourses'),
             )
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
@@ -125,9 +124,16 @@ class TeacherCourseTile extends ConsumerWidget {
           ),
           Switch(
             value: course.published,
-            onChanged: (_) => ref
-                .read(teacherCoursesProvider.notifier)
-                .togglePublished(course.id),
+            onChanged: (_) async {
+              final ok = await ref
+                  .read(teacherCoursesProvider.notifier)
+                  .togglePublished(course.id);
+              if (!ok && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(context.tr('errGeneric'))),
+                );
+              }
+            },
           ),
         ],
       ),

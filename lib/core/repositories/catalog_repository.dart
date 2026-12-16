@@ -1,0 +1,162 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/supabase_config.dart';
+import '../data/mock_data.dart';
+import '../data/mock_teacher.dart';
+import '../models/course.dart';
+
+/// طبقة الكتالوج: الدورات والفصول والدروس من Supabase.
+/// بدون إعدادات Supabase (أو إذا فشل الاتصال) يبقى الكتالوج التجريبي.
+class CatalogRepository {
+  bool get isConfigured => SupabaseConfig.isConfigured;
+
+  SupabaseClient get _db => Supabase.instance.client;
+
+  /// تحميل الدورات المنشورة مع فصولها ودروسها (يُستدعى عند بدء التطبيق).
+  /// إذا كانت قاعدة البيانات فارغة يبقى الكتالوج التجريبي للعرض.
+  static Future<void> loadCatalog() async {
+    if (!SupabaseConfig.isConfigured) return;
+    try {
+      final rows = await Supabase.instance.client
+          .from('courses')
+          .select(
+            'id, title, teacher_name, category_id, price, old_price, hours, '
+            'rating, reviews_count, '
+            'chapters(id, title, position, '
+            'lessons(id, title, type, minutes, is_free, position))',
+          )
+          .eq('published', true)
+          .order('created_at', ascending: false)
+          .timeout(const Duration(seconds: 8));
+
+      final list = <Course>[];
+      final chaptersByCourse = <String, List<Chapter>>{};
+
+      for (final r in rows) {
+        final id = r['id'] as String;
+        list.add(
+          Course(
+            id: id,
+            title: r['title'] as String,
+            teacher: (r['teacher_name'] as String?) ?? '',
+            categoryId: r['category_id'] as String,
+            rating: (r['rating'] as num?)?.toDouble() ?? 0,
+            reviews: (r['reviews_count'] as num?)?.toInt() ?? 0,
+            price: (r['price'] as num).toInt(),
+            oldPrice: (r['old_price'] as num?)?.toInt(),
+            hours: (r['hours'] as num?)?.toInt() ?? 0,
+          ),
+        );
+        chaptersByCourse[id] = _parseChapters(r['chapters']);
+      }
+
+      if (list.isNotEmpty) setCatalog(list, chaptersByCourse);
+    } catch (_) {
+      // نبقي الكتالوج الحالي (تجريبي)
+    }
+  }
+
+  static List<Map<String, dynamic>> _sorted(dynamic raw) {
+    final list = [
+      for (final e in (raw as List? ?? const [])) Map<String, dynamic>.from(e as Map),
+    ];
+    list.sort(
+      (a, b) => ((a['position'] as num?) ?? 0).compareTo((b['position'] as num?) ?? 0),
+    );
+    return list;
+  }
+
+  static List<Chapter> _parseChapters(dynamic raw) {
+    return [
+      for (final c in _sorted(raw))
+        Chapter(
+          title: c['title'] as String,
+          lessons: [
+            for (final l in _sorted(c['lessons']))
+              Lesson(
+                id: l['id'] as String,
+                title: l['title'] as String,
+                type: LessonType.values.firstWhere(
+                  (t) => t.name == l['type'],
+                  orElse: () => LessonType.video,
+                ),
+                minutes: (l['minutes'] as num?)?.toInt() ?? 0,
+                free: (l['is_free'] as bool?) ?? false,
+              ),
+          ],
+        ),
+    ];
+  }
+
+  /// دورات الأستاذ الحالي (منشورة ومسودات). null = تعذّر التحميل.
+  Future<List<TeacherCourse>?> fetchMyCourses() async {
+    if (!isConfigured) return null;
+    try {
+      final uid = _db.auth.currentUser?.id;
+      if (uid == null) return null;
+      final rows = await _db
+          .from('courses')
+          .select('id, title, category_id, price, students_count, published')
+          .eq('teacher_id', uid)
+          .order('created_at', ascending: false);
+      return [
+        for (final r in rows)
+          TeacherCourse(
+            id: r['id'] as String,
+            title: r['title'] as String,
+            categoryId: r['category_id'] as String,
+            price: (r['price'] as num).toInt(),
+            students: (r['students_count'] as num?)?.toInt() ?? 0,
+            published: r['published'] as bool,
+          ),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// إنشاء دورة بفصولها ودروسها في عملية واحدة (دالة create_course في SQL)
+  Future<bool> createCourse({
+    required String title,
+    required String description,
+    required String categoryId,
+    required int price,
+    required int hours,
+    required bool publish,
+    required List<Map<String, dynamic>> chapters,
+  }) async {
+    if (!isConfigured) return false;
+    try {
+      await _db.rpc(
+        'create_course',
+        params: {
+          'p': {
+            'title': title,
+            'description': description,
+            'category_id': categoryId,
+            'price': price,
+            'hours': hours,
+            'published': publish,
+            'chapters': chapters,
+          },
+        },
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> setPublished(String courseId, bool value) async {
+    if (!isConfigured) return false;
+    try {
+      await _db.from('courses').update({'published': value}).eq('id', courseId);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+final catalogRepositoryProvider =
+    Provider<CatalogRepository>((ref) => CatalogRepository());

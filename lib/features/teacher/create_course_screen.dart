@@ -8,6 +8,7 @@ import '../../core/data/mock_teacher.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/course.dart';
 import '../../core/providers/teacher_provider.dart';
+import '../../core/repositories/catalog_repository.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/course_widgets.dart';
@@ -39,6 +40,7 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
   final _chapters = <_ChapterDraft>[_ChapterDraft()];
   String _categoryId = categories.first.id;
   bool _hasCover = false; // محاكاة: رفع الصورة الحقيقي مع الباكند
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -54,7 +56,8 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
     super.dispose();
   }
 
-  void _submit(bool publish) {
+  Future<void> _submit(bool publish) async {
+    if (_busy) return;
     final messenger = ScaffoldMessenger.of(context);
     if (!_formKey.currentState!.validate()) return;
 
@@ -74,16 +77,59 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
       }
     }
 
-    ref.read(teacherCoursesProvider.notifier).add(
-          TeacherCourse(
-            id: 'tc${DateTime.now().millisecondsSinceEpoch}',
-            title: _title.text.trim(),
-            categoryId: _categoryId,
-            price: int.tryParse(_price.text.trim()) ?? 0,
-            students: 0,
-            published: publish,
-          ),
+    final repo = ref.read(catalogRepositoryProvider);
+    if (repo.isConfigured) {
+      // الفصول والدروس (نتجاهل الفارغ في المسودات)
+      final chapters = <Map<String, dynamic>>[];
+      var lessonsCount = 0;
+      for (final c in _chapters) {
+        final title = c.title.text.trim();
+        if (title.isEmpty) continue;
+        final lessons = <Map<String, dynamic>>[];
+        for (final l in c.lessons) {
+          final lt = l.title.text.trim();
+          if (lt.isEmpty) continue;
+          // مدة افتراضية حتى مرحلة رفع الفيديو الحقيقي
+          lessons.add({'title': lt, 'type': l.type.name, 'minutes': 10});
+        }
+        lessonsCount += lessons.length;
+        chapters.add({'title': title, 'lessons': lessons});
+      }
+
+      setState(() => _busy = true);
+      final ok = await repo.createCourse(
+        title: _title.text.trim(),
+        description: _desc.text.trim(),
+        categoryId: _categoryId,
+        price: int.tryParse(_price.text.trim()) ?? 0,
+        hours: lessonsCount * 10 > 60 ? (lessonsCount * 10 / 60).ceil() : 1,
+        publish: publish,
+        chapters: chapters,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+
+      if (!ok) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(context.tr('errGeneric'))),
         );
+        return;
+      }
+      await ref.read(teacherCoursesProvider.notifier).refreshFromServer();
+      await CatalogRepository.loadCatalog();
+      if (!mounted) return;
+    } else {
+      ref.read(teacherCoursesProvider.notifier).add(
+            TeacherCourse(
+              id: 'tc${DateTime.now().millisecondsSinceEpoch}',
+              title: _title.text.trim(),
+              categoryId: _categoryId,
+              price: int.tryParse(_price.text.trim()) ?? 0,
+              students: 0,
+              published: publish,
+            ),
+          );
+    }
     messenger.showSnackBar(
       SnackBar(
         content: Text(context.tr(publish ? 'tPublishedOk' : 'tSavedDraft')),
@@ -195,12 +241,12 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
             ),
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: () => _submit(true),
+              onPressed: _busy ? null : () => _submit(true),
               child: Text(context.tr('tPublish')),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
-              onPressed: () => _submit(false),
+              onPressed: _busy ? null : () => _submit(false),
               child: Text(context.tr('tSaveDraft')),
             ),
           ],

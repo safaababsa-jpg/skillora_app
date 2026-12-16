@@ -292,7 +292,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                for (final l in allLessons)
+                for (final l in chaptersFor(course.id).expand((c) => c.lessons))
                   LessonListTile(
                     course: course,
                     lesson: l,

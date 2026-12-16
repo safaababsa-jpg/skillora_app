@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:skillora_app/core/l10n/app_strings.dart';
 import '../../core/app_colors.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../core/providers/role_provider.dart';
+import '../../core/repositories/auth_repository.dart';
+import '../../core/repositories/catalog_repository.dart';
 import '../../core/widgets/skillora_logo.dart';
 
 /// الشاشة 1: البداية
@@ -16,9 +19,18 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 2500), () {
-      if (mounted) context.go('/onboarding');
-    });
+    _start();
+  }
+
+  /// نعرض الشاشة 2.5 ثانية، وبالتوازي نحمّل الكتالوج من السيرفر
+  Future<void> _start() async {
+    await Future.wait([
+      Future<void>.delayed(const Duration(milliseconds: 2500)),
+      CatalogRepository.loadCatalog(),
+    ]);
+    if (!mounted) return;
+    // جلسة محفوظة: ندخل مباشرة حسب الدور
+    context.go(AuthRepository.hasSession ? homeRouteFor(context) : '/onboarding');
   }
 
   @override

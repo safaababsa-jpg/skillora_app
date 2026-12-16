@@ -1,23 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/app_colors.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/repositories/auth_repository.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/button_spinner.dart';
 import '../../core/widgets/settings_buttons.dart';
 
 /// نسيت كلمة المرور: إدخال البريد ثم الانتقال لشاشة الرمز
-class ForgotPasswordScreen extends StatefulWidget {
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+  ConsumerState<ForgotPasswordScreen> createState() =>
+      _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
+  bool _busy = false;
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final res =
+        await ref.read(authRepositoryProvider).sendResetCode(_email.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (!res.ok) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.tr(res.errorKey!))));
+      return;
+    }
+    context.push(
+      Uri(
+        path: '/otp',
+        queryParameters: {'email': _email.text.trim(), 'mode': 'recovery'},
+      ).toString(),
+    );
+  }
 
   @override
   void dispose() {
@@ -86,12 +112,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: () {
-                    if (_formKey.currentState!.validate()) {
-                      context.push('/otp');
-                    }
-                  },
-                  child: Text(context.tr('sendCode')),
+                  onPressed: _busy ? null : _submit,
+                  child: _busy
+                      ? const ButtonSpinner()
+                      : Text(context.tr('sendCode')),
                 ),
               ],
             ),

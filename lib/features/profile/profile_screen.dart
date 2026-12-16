@@ -5,7 +5,11 @@ import '../../core/app_colors.dart';
 import '../../core/data/mock_data.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/learning_provider.dart';
+import '../../core/providers/role_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/providers/teacher_provider.dart';
+import '../../core/repositories/auth_repository.dart';
+import '../../core/providers/verification_provider.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
 
@@ -21,6 +25,30 @@ class ProfileScreen extends ConsumerWidget {
 
     final mine = courses.where((c) => learning.isPurchased(c.id)).toList();
     final done = mine.where((c) => learning.isCompleted(c.id)).length;
+
+    final isTeacher = ref.watch(roleProvider) == 'teacher';
+    final myCourses = ref.watch(teacherCoursesProvider);
+    final verif = ref.watch(verificationProvider).status;
+    final auth = ref.watch(authRepositoryProvider);
+    final userName = auth.currentName ?? mockUserName;
+    final userEmail = auth.currentEmail ?? mockUserEmail;
+    final stats = isTeacher
+        ? [
+            ('${myCourses.length}', context.tr('statCourses')),
+            (
+              '${myCourses.fold<int>(0, (a, c) => a + c.students)}',
+              context.tr('tStatStudents'),
+            ),
+            (
+              '${myCourses.where((c) => c.published).length}',
+              context.tr('tPublished'),
+            ),
+          ]
+        : [
+            ('${mine.length}', context.tr('statCourses')),
+            ('${mine.length - done}', context.tr('inProgress')),
+            ('$done', context.tr('certificates')),
+          ];
 
     return Scaffold(
       appBar: AppBar(
@@ -47,7 +75,7 @@ class ProfileScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        mockUserName,
+                        userName,
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 17,
@@ -55,7 +83,7 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        mockUserEmail,
+                        userEmail,
                         style: TextStyle(fontSize: 12.5, color: context.subText),
                       ),
                     ],
@@ -66,29 +94,15 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
 
-          // إحصائيات خفيفة
+          // إحصائيات خفيفة (حسب الدور)
           Row(
             children: [
-              Expanded(
-                child: _StatBox(
-                  value: '${mine.length}',
-                  label: context.tr('statCourses'),
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _StatBox(value: stats[i].$1, label: stats[i].$2),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _StatBox(
-                  value: '${mine.length - done}',
-                  label: context.tr('inProgress'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _StatBox(
-                  value: '$done',
-                  label: context.tr('certificates'),
-                ),
-              ),
+              ],
             ],
           ),
 
@@ -100,13 +114,13 @@ class ProfileScreen extends ConsumerWidget {
                 _InfoRow(
                   icon: Icons.badge_outlined,
                   label: context.tr('fullName'),
-                  value: mockUserName,
+                  value: userName,
                 ),
                 Divider(height: 1, color: context.borderColor),
                 _InfoRow(
                   icon: Icons.mail_outline_rounded,
                   label: context.tr('email'),
-                  value: mockUserEmail,
+                  value: userEmail,
                 ),
               ],
             ),
@@ -176,6 +190,19 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
 
+          if (isTeacher) ...[
+            _SectionTitle(context.tr('tVerifyTitle')),
+            Container(
+              decoration: _cardDecoration(context),
+              child: _NavTile(
+                icon: Icons.verified_user_outlined,
+                title: context.tr('tVerifyTitle'),
+                trailing: context.tr(verifLabelKey(verif)),
+                onTap: () => context.push('/teacher/verify'),
+              ),
+            ),
+          ],
+
           _SectionTitle(context.tr('helpTitle')),
           Container(
             decoration: _cardDecoration(context),
@@ -191,7 +218,7 @@ class ProfileScreen extends ConsumerWidget {
             width: double.infinity,
             height: 52,
             child: OutlinedButton.icon(
-              onPressed: () => _confirmLogout(context),
+              onPressed: () => _confirmLogout(context, ref),
               icon: const Icon(Icons.logout_rounded),
               label: Text(context.tr('logout')),
               style: OutlinedButton.styleFrom(
@@ -205,9 +232,16 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           Center(
-            child: Text(
-              '${context.tr('appVersion')} 1.0.0',
-              style: TextStyle(fontSize: 11, color: context.subText),
+            child: GestureDetector(
+              // اختصار تجريبي: ضغطة مطوّلة تفتح لوحة الإدارة
+              onLongPress: () => context.push('/admin'),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  '${context.tr('appVersion')} 1.0.0',
+                  style: TextStyle(fontSize: 11, color: context.subText),
+                ),
+              ),
             ),
           ),
         ],
@@ -262,7 +296,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmLogout(BuildContext context) async {
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
@@ -281,7 +315,10 @@ class ProfileScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (ok == true && context.mounted) context.go('/login');
+    if (ok != true) return;
+    await ref.read(authRepositoryProvider).signOut();
+    ref.invalidate(teacherCoursesProvider);
+    if (context.mounted) context.go('/login');
   }
 }
 

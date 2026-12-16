@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/app_colors.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/providers/role_provider.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/settings_buttons.dart';
 
 /// الشاشة 3: اختيار نوع الحساب
-class AccountTypeScreen extends StatefulWidget {
+class AccountTypeScreen extends ConsumerStatefulWidget {
   const AccountTypeScreen({super.key});
 
   @override
-  State<AccountTypeScreen> createState() => _AccountTypeScreenState();
+  ConsumerState<AccountTypeScreen> createState() => _AccountTypeScreenState();
 }
 
-class _AccountTypeScreenState extends State<AccountTypeScreen> {
+class _AccountTypeScreenState extends ConsumerState<AccountTypeScreen> {
   String _role = 'student';
 
   @override
@@ -47,7 +49,10 @@ class _AccountTypeScreenState extends State<AccountTypeScreen> {
               ),
               const Spacer(),
               ElevatedButton(
-                onPressed: () => context.push('/register/$_role'),
+                onPressed: () {
+                  ref.read(roleProvider.notifier).setRole(_role);
+                  context.push('/register/$_role');
+                },
                 child: Text(context.tr('continueBtn')),
               ),
               const SizedBox(height: 8),

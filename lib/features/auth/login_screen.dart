@@ -1,31 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/app_colors.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/providers/role_provider.dart';
+import '../../core/repositories/auth_repository.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/button_spinner.dart';
 import '../../core/widgets/settings_buttons.dart';
 import '../../core/widgets/skillora_logo.dart';
 
 /// الشاشة 6: تسجيل الدخول
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _id = TextEditingController();
   final _pass = TextEditingController();
   bool _remember = true;
+  bool _busy = false;
 
-  void _submit() {
-    if (_formKey.currentState!.validate()) {
-      context.go('/home');
+  void _msg(String key) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.tr(key))));
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final repo = ref.read(authRepositoryProvider);
+    final id = _id.text.trim();
+
+    // الدخول برقم الهاتف يحتاج خدمة SMS (لاحقاً)
+    if (repo.isConfigured && !id.contains('@')) {
+      _msg('phoneLoginSoon');
+      return;
     }
+
+    setState(() => _busy = true);
+    final res = await repo.signIn(id, _pass.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (!res.ok) {
+      _msg(res.errorKey!);
+      return;
+    }
+    if (res.role != null) {
+      ref.read(roleProvider.notifier).setRole(res.role!);
+    }
+    context.go(homeRouteFor(context));
   }
 
   @override
@@ -95,8 +125,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
                 FilledButton(
-                  onPressed: _submit,
-                  child: Text(context.tr('login')),
+                  onPressed: _busy ? null : _submit,
+                  child: _busy
+                      ? const ButtonSpinner()
+                      : Text(context.tr('login')),
                 ),
                 const SizedBox(height: 20),
                 Row(
@@ -117,7 +149,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                // تصميم فقط حالياً - نربطها بـ Firebase في آخر مرحلة
+                // تصميم فقط حالياً - تُربط في مرحلة لاحقة
                 OutlinedButton.icon(
                   onPressed: () {},
                   icon: const Text(

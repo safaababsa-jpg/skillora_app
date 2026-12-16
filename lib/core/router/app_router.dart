@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
+import '../../features/admin/admin_screen.dart';
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
+import '../../features/auth/new_password_screen.dart';
 import '../../features/auth/otp_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/course/course_details_screen.dart';
@@ -23,6 +25,13 @@ import '../../features/payment/payment_method_screen.dart';
 import '../../features/payment/payment_success_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/shell/main_shell.dart';
+import '../../features/teacher/create_course_screen.dart';
+import '../../features/teacher/earnings_screen.dart';
+import '../../features/teacher/students_screen.dart';
+import '../../features/teacher/teacher_courses_screen.dart';
+import '../../features/teacher/teacher_home_screen.dart';
+import '../../features/teacher/teacher_shell.dart';
+import '../../features/teacher/verification_screen.dart';
 import '../data/mock_data.dart';
 import '../models/course.dart';
 
@@ -41,7 +50,17 @@ final appRouter = GoRouter(
           RegisterScreen(role: state.pathParameters['role'] ?? 'student'),
     ),
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-    GoRoute(path: '/otp', builder: (_, __) => const OtpScreen()),
+    GoRoute(
+      path: '/otp',
+      builder: (_, state) => OtpScreen(
+        email: state.uri.queryParameters['email'] ?? '',
+        recovery: state.uri.queryParameters['mode'] == 'recovery',
+      ),
+    ),
+    GoRoute(
+      path: '/new-password',
+      builder: (_, __) => const NewPasswordScreen(),
+    ),
     GoRoute(
       path: '/forgot-password',
       builder: (_, __) => const ForgotPasswordScreen(),
@@ -79,6 +98,52 @@ final appRouter = GoRouter(
           ),
         ]),
       ],
+    ),
+
+    // هيكل الأستاذ مع شريطه السفلي الخاص
+    StatefulShellRoute.indexedStack(
+      builder: (_, __, shell) => TeacherShell(shell: shell),
+      branches: [
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/teacher',
+            builder: (_, __) => const TeacherHomeScreen(),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/teacher/courses',
+            builder: (_, __) => const TeacherCoursesScreen(),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/teacher/students',
+            builder: (_, __) => const StudentsScreen(),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/teacher/earnings',
+            builder: (_, __) => const EarningsScreen(),
+          ),
+        ]),
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/teacher/profile',
+            builder: (_, __) => const ProfileScreen(),
+          ),
+        ]),
+      ],
+    ),
+    GoRoute(
+      path: '/teacher/verify',
+      builder: (_, __) => const VerificationScreen(),
+    ),
+    GoRoute(path: '/admin', builder: (_, __) => const AdminScreen()),
+    GoRoute(
+      path: '/teacher/create',
+      builder: (_, __) => const CreateCourseScreen(),
     ),
 
     // شاشات خارج الشريط السفلي
