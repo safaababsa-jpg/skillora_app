@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/data/mock_data.dart';
 import '../../core/data/mock_teacher.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/providers/teacher_stats_provider.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
 import '../../core/widgets/state_widgets.dart';
 
 /// الشاشة 28: إدارة الطلاب (بحث + تصفية حسب الدورة)
-class StudentsScreen extends StatefulWidget {
+class StudentsScreen extends ConsumerStatefulWidget {
   const StudentsScreen({super.key});
 
   @override
-  State<StudentsScreen> createState() => _StudentsScreenState();
+  ConsumerState<StudentsScreen> createState() => _StudentsScreenState();
 }
 
-class _StudentsScreenState extends State<StudentsScreen> {
+class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   final _search = TextEditingController();
   String? _courseId; // null = كل الدورات
 
@@ -28,12 +30,17 @@ class _StudentsScreenState extends State<StudentsScreen> {
   @override
   Widget build(BuildContext context) {
     final q = _search.text.trim();
-    final items = mockStudents.where((s) {
+    final rows = ref.watch(teacherStatsProvider).rows;
+    final items = rows.where((s) {
       if (_courseId != null && s.courseId != _courseId) return false;
       return q.isEmpty || s.name.contains(q);
     }).toList();
-    final courseIds = mockStudents.map((s) => s.courseId).toSet().toList()
-      ..sort();
+    // عناوين الدورات (من السيرفر إن وُجدت، وإلا من الكتالوج)
+    final titles = <String, String>{
+      for (final r in rows) r.courseId: r.courseTitle ?? courseById(r.courseId).title,
+    };
+    final courseIds = titles.keys.toList()
+      ..sort((a, b) => titles[a]!.compareTo(titles[b]!));
 
     return Scaffold(
       appBar: AppBar(
@@ -62,7 +69,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 _chip(context.tr('tAllCourses'), _courseId == null,
                     () => setState(() => _courseId = null)),
                 for (final id in courseIds)
-                  _chip(courseById(id).title, _courseId == id,
+                  _chip(titles[id]!, _courseId == id,
                       () => setState(() => _courseId = id)),
               ],
             ),
@@ -78,17 +85,30 @@ class _StudentsScreenState extends State<StudentsScreen> {
             ),
           ),
           Expanded(
-            child: items.isEmpty
-                ? EmptyState(
-                    icon: Icons.groups_outlined,
-                    text: context.tr('tNoStudents'),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) => _StudentTile(row: items[i]),
-                  ),
+            child: RefreshIndicator(
+              onRefresh: () =>
+                  ref.read(teacherStatsProvider.notifier).refreshFromServer(),
+              child: items.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: 320,
+                          child: EmptyState(
+                            icon: Icons.groups_outlined,
+                            text: context.tr('tNoStudents'),
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) => _StudentTile(row: items[i]),
+                    ),
+            ),
           ),
         ],
       ),
@@ -150,7 +170,7 @@ class _StudentTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  courseById(row.courseId).title,
+                  row.courseTitle ?? courseById(row.courseId).title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: context.subText),

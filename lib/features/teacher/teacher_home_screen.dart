@@ -6,6 +6,8 @@ import '../../core/data/mock_data.dart';
 import '../../core/data/mock_teacher.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/teacher_provider.dart';
+import '../../core/providers/teacher_stats_provider.dart';
+import '../../core/repositories/teacher_repository.dart';
 import '../../core/repositories/auth_repository.dart';
 import '../../core/providers/verification_provider.dart';
 import '../../core/widgets/course_widgets.dart';
@@ -20,7 +22,11 @@ class TeacherHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final list = ref.watch(teacherCoursesProvider);
-    final students = list.fold<int>(0, (a, c) => a + c.students);
+    final stats = ref.watch(teacherStatsProvider);
+    final remote = ref.read(teacherRepositoryProvider).isRemote;
+    // السيرفر: عدد الطلاب الحقيقي. التجريبي: مجموع أرقام الدورات التجريبية.
+    final students =
+        remote ? stats.students : list.fold<int>(0, (a, c) => a + c.students);
     final cur = context.tr('currency');
     final verif = ref.watch(verificationProvider).status;
     final userName = ref.watch(authRepositoryProvider).currentName ?? mockUserName;
@@ -31,7 +37,13 @@ class TeacherHomeScreen extends ConsumerWidget {
         title: Text(context.tr('tNavHome')),
         actions: const [LanguageButton(), ThemeButton()],
       ),
-      body: ListView(
+      body: RefreshIndicator(
+        onRefresh: () => Future.wait([
+          ref.read(teacherStatsProvider.notifier).refreshFromServer(),
+          ref.read(teacherCoursesProvider.notifier).refreshFromServer(),
+        ]),
+        child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           Text(
@@ -106,7 +118,7 @@ class TeacherHomeScreen extends ConsumerWidget {
                 child: _StatCard(
                   icon: Icons.payments_rounded,
                   color: AppColors.accent,
-                  value: '${formatAmount(earnings30Net)} $cur',
+                  value: '${formatAmount(stats.net30)} $cur',
                   label: context.tr('tStatEarnings'),
                 ),
               ),
@@ -131,7 +143,7 @@ class TeacherHomeScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                SimpleLineChart(values: earningsLast30, color: primary),
+                SimpleLineChart(values: stats.daily, color: primary),
               ],
             ),
           ),
@@ -168,6 +180,7 @@ class TeacherHomeScreen extends ConsumerWidget {
             const SizedBox(height: 10),
           ],
         ],
+      ),
       ),
     );
   }

@@ -79,8 +79,15 @@ class StudentRow {
   final String courseId;
   final int progress; // 0..100
   final int daysAgo;
+  final String? courseTitle; // من السيرفر (وإلا يُؤخذ من الكتالوج)
 
-  const StudentRow(this.name, this.courseId, this.progress, this.daysAgo);
+  const StudentRow(
+    this.name,
+    this.courseId,
+    this.progress,
+    this.daysAgo, {
+    this.courseTitle,
+  });
 }
 
 const mockStudents = <StudentRow>[
@@ -109,8 +116,6 @@ class Payout {
     required this.amount,
     required this.createdMs,
     required this.paid,
-
-
   });
 
   Map<String, dynamic> toJson() =>
@@ -121,6 +126,5 @@ class Payout {
         amount: (m['a'] as num).toInt(),
         createdMs: (m['ms'] as num).toInt(),
         paid: m['paid'] as bool,
-        //aaaaaaaaaaaaa
       );
 }
