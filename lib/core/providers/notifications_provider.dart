@@ -33,4 +33,6 @@ final readNotificationsProvider =
 final unreadCountProvider = Provider<int>((ref) {
   final read = ref.watch(readNotificationsProvider);
   return mockNotifications.where((n) => !read.contains(n.id)).length;
-});
+}
+)return mockNotifications.where((n) => !read.contains(n.id)).length;
+};
