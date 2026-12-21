@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/mock_data.dart';
+import '../repositories/learning_repository.dart';
 import 'settings_provider.dart';
 
 /// الدورات المشتراة وتقدم الطالب في كل دورة.
-/// تُحفظ محلياً الآن، وتنتقل للسيرفر عند الربط.
+/// دورات السيرفر (UUID) تُحفظ في Supabase، والدورات التجريبية محلياً.
 class LearningState {
   final Set<String> purchased;
   final Map<String, Set<String>> done; // courseId -> ids الدروس المكتملة
@@ -29,25 +31,54 @@ class LearningState {
 
 class LearningNotifier extends Notifier<LearningState> {
   SharedPreferences get _prefs => ref.read(sharedPrefsProvider);
+  LearningRepository get _repo => ref.read(learningRepositoryProvider);
 
   @override
   LearningState build() {
-    final purchased = (_prefs.getStringList('purchased') ?? <String>[]).toSet();
+    // المحلي: كل شيء في الوضع التجريبي، والتجريبي فقط (غير UUID) مع Supabase
+    final remote = _repo.isRemote;
+    final saved = (_prefs.getStringList('purchased') ?? <String>[]).toSet();
+    final purchased = <String>{
+      for (final id in saved)
+        if (!remote || !isServerId(id)) id,
+    };
     final done = <String, Set<String>>{
       for (final id in purchased)
         id: (_prefs.getStringList('done_$id') ?? <String>[]).toSet(),
     };
+    if (remote) Future.microtask(refreshFromServer);
     return LearningState(purchased: purchased, done: done);
   }
 
-  /// يُستدعى بعد نجاح الدفع
-  void purchase(String courseId) {
-    if (state.isPurchased(courseId)) return;
-    _prefs.setStringList('purchased', [...state.purchased, courseId]);
+  /// تحميل مشتريات الطالب وتقدمه من السيرفر
+  Future<void> refreshFromServer() async {
+    final snap = await _repo.fetchLearning();
+    if (snap == null) return;
+    final localIds = state.purchased.where((id) => !isServerId(id)).toList();
+    state = LearningState(
+      purchased: {...localIds, ...snap.purchased},
+      done: {
+        for (final id in localIds) id: state.done[id] ?? <String>{},
+        ...snap.done,
+      },
+    );
+  }
+
+  /// يُستدعى بعد نجاح الدفع. يرجع false إذا فشل تسجيل الشراء.
+  Future<bool> purchase(String courseId, {String method = 'cib'}) async {
+    if (state.isPurchased(courseId)) return true;
+
+    if (_repo.isRemote && isServerId(courseId)) {
+      final ok = await _repo.purchase(courseId, method);
+      if (!ok) return false;
+    } else {
+      _prefs.setStringList('purchased', [...state.purchased, courseId]);
+    }
     state = LearningState(
       purchased: {...state.purchased, courseId},
       done: {...state.done, courseId: state.done[courseId] ?? <String>{}},
     );
+    return true;
   }
 
   /// يُسجَّل الدرس كمكتمل عند فتحه (للتجربة)
@@ -56,7 +87,12 @@ class LearningNotifier extends Notifier<LearningState> {
     final current = state.done[courseId] ?? <String>{};
     if (current.contains(lessonId)) return;
     final updated = {...current, lessonId};
-    _prefs.setStringList('done_$courseId', updated.toList());
+
+    if (_repo.isRemote && isServerId(courseId)) {
+      unawaited(_repo.completeLesson(courseId, lessonId));
+    } else {
+      _prefs.setStringList('done_$courseId', updated.toList());
+    }
     state = LearningState(
       purchased: state.purchased,
       done: {...state.done, courseId: updated},

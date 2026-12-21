@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/app_colors.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/role_provider.dart';
+import '../../core/providers/session_reset.dart';
 import '../../core/repositories/auth_repository.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/button_spinner.dart';
@@ -60,6 +61,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     if (res.role != null) {
       ref.read(roleProvider.notifier).setRole(res.role!);
     }
+    resetUserData(ref);
     context.go(widget.recovery ? '/new-password' : homeRouteFor(context));
   }
 

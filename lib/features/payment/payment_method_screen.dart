@@ -73,7 +73,17 @@ class _PaymentMethodScreenState extends ConsumerState<PaymentMethodScreen> {
     setState(() => _busy = true);
     await Future.delayed(const Duration(milliseconds: 1800));
     if (!mounted) return;
-    ref.read(learningProvider.notifier).purchase(widget.courseId);
+    final ok = await ref
+        .read(learningProvider.notifier)
+        .purchase(widget.courseId, method: _method);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.tr('errGeneric'))),
+      );
+      return;
+    }
     context.go('/payment-success/${widget.courseId}?m=$_method');
   }
 

@@ -7,6 +7,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers/learning_provider.dart';
 import '../../core/providers/role_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/providers/session_reset.dart';
 import '../../core/providers/teacher_provider.dart';
 import '../../core/repositories/auth_repository.dart';
 import '../../core/providers/verification_provider.dart';
@@ -317,7 +318,7 @@ class ProfileScreen extends ConsumerWidget {
     );
     if (ok != true) return;
     await ref.read(authRepositoryProvider).signOut();
-    ref.invalidate(teacherCoursesProvider);
+    resetUserData(ref);
     if (context.mounted) context.go('/login');
   }
 }

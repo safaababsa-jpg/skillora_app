@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/app_colors.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/role_provider.dart';
+import '../../core/providers/session_reset.dart';
 import '../../core/repositories/auth_repository.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_back_button.dart';
@@ -55,6 +56,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (res.role != null) {
       ref.read(roleProvider.notifier).setRole(res.role!);
     }
+    resetUserData(ref);
     context.go(homeRouteFor(context));
   }
 

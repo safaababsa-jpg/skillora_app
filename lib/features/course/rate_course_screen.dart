@@ -7,6 +7,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/providers/learning_provider.dart';
 import '../../core/providers/reviews_provider.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/button_spinner.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
 
@@ -22,6 +23,7 @@ class RateCourseScreen extends ConsumerStatefulWidget {
 class _RateCourseScreenState extends ConsumerState<RateCourseScreen> {
   final _comment = TextEditingController();
   int _stars = 0;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -39,15 +41,22 @@ class _RateCourseScreenState extends ConsumerState<RateCourseScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final messenger = ScaffoldMessenger.of(context);
     if (_stars == 0) {
       messenger.showSnackBar(SnackBar(content: Text(context.tr('pickStars'))));
       return;
     }
-    ref
+    setState(() => _busy = true);
+    final ok = await ref
         .read(reviewsProvider.notifier)
         .submit(widget.courseId, _stars, _comment.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) {
+      messenger.showSnackBar(SnackBar(content: Text(context.tr('errGeneric'))));
+      return;
+    }
     messenger.showSnackBar(SnackBar(content: Text(context.tr('reviewThanks'))));
     if (context.canPop()) {
       context.pop();
@@ -185,10 +194,14 @@ class _RateCourseScreenState extends ConsumerState<RateCourseScreen> {
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: _submit,
-                    child: Text(
-                      context.tr(hasReview ? 'updateReview' : 'submitReview'),
-                    ),
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const ButtonSpinner()
+                        : Text(
+                            context.tr(
+                              hasReview ? 'updateReview' : 'submitReview',
+                            ),
+                          ),
                   ),
                 ],
               ),
