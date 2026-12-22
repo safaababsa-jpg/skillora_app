@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/data/mock_teacher.dart';
 import '../../core/l10n/app_strings.dart';
-import '../../core/providers/teacher_provider.dart';
+import '../../core/providers/earnings_provider.dart';
+import '../../core/widgets/button_spinner.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
 
@@ -20,18 +21,22 @@ class EarningsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final balance = ref.watch(availableBalanceProvider);
-    final payouts = ref.watch(payoutsProvider);
+    final e = ref.watch(earningsProvider);
+    final balance = e.available;
+    final payouts = e.payouts;
     final cur = context.tr('currency');
     final primary = Theme.of(context).colorScheme.primary;
-    final platform = totalGrossSales * platformSharePercent ~/ 100;
+    final platform = e.gross - e.share;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('tNavEarnings')),
         actions: const [LanguageButton(), ThemeButton()],
       ),
-      body: ListView(
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(earningsProvider.notifier).refreshFromServer(),
+        child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
           Container(
@@ -62,7 +67,7 @@ class EarningsScreen extends ConsumerWidget {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: balance >= minPayout
+                    onPressed: balance >= e.minimum
                         ? () => _openPayoutSheet(context)
                         : null,
                     style: FilledButton.styleFrom(
@@ -87,12 +92,12 @@ class EarningsScreen extends ConsumerWidget {
             child: Column(
               children: [
                 _Row(context.tr('tTotalSales'),
-                    '${formatAmount(totalGrossSales)} $cur'),
+                    '${formatAmount(e.gross)} $cur'),
                 Divider(height: 1, color: context.borderColor),
                 _Row(
                   context
                       .tr('tPlatformShare')
-                      .replaceAll('{n}', '$platformSharePercent'),
+                      .replaceAll('{n}', '${e.platformPct}'),
                   '- ${formatAmount(platform)} $cur',
                   valueColor: AppColors.error,
                 ),
@@ -100,8 +105,8 @@ class EarningsScreen extends ConsumerWidget {
                 _Row(
                   context
                       .tr('tYourShare')
-                      .replaceAll('{n}', '${100 - platformSharePercent}'),
-                  '${formatAmount(teacherNetTotal)} $cur',
+                      .replaceAll('{n}', '${100 - e.platformPct}'),
+                  '${formatAmount(e.share)} $cur',
                   valueColor: AppColors.success,
                   bold: true,
                 ),
@@ -119,6 +124,7 @@ class EarningsScreen extends ConsumerWidget {
             const SizedBox(height: 10),
           ],
         ],
+      ),
       ),
     );
   }
@@ -172,7 +178,9 @@ class _PayoutTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = payout.paid ? AppColors.success : AppColors.warning;
+    final color = payout.rejected
+        ? AppColors.error
+        : (payout.paid ? AppColors.success : AppColors.warning);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -218,7 +226,11 @@ class _PayoutTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              context.tr(payout.paid ? 'tPayoutPaid' : 'tPayoutPending'),
+              context.tr(
+                payout.rejected
+                    ? 'tPayoutRejected'
+                    : (payout.paid ? 'tPayoutPaid' : 'tPayoutPending'),
+              ),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -243,7 +255,8 @@ class _PayoutSheetState extends ConsumerState<_PayoutSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _account = TextEditingController();
-  String _method = 'BaridiMob';
+  String _method = 'baridimob';
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -252,19 +265,38 @@ class _PayoutSheetState extends ConsumerState<_PayoutSheet> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
     final messenger = ScaffoldMessenger.of(context);
-    final message = context.tr('tPayoutSent');
-    ref.read(payoutsProvider.notifier).request(int.parse(_amount.text.trim()));
+    final okMessage = context.tr('tPayoutSent');
+    final errMessage = context.tr('errGeneric');
+
+    setState(() => _busy = true);
+    final ok = await ref.read(earningsProvider.notifier).request(
+          amount: int.parse(_amount.text.trim()),
+          method: _method,
+          account: _account.text.trim(),
+        );
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (!ok) {
+      messenger.showSnackBar(SnackBar(content: Text(errMessage)));
+      return;
+    }
     Navigator.pop(context);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(SnackBar(content: Text(okMessage)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final balance = ref.watch(availableBalanceProvider);
-    final methods = ['BaridiMob', 'CCP', context.tr('tMethodBank')];
+    final e = ref.watch(earningsProvider);
+    final balance = e.available;
+    final methods = {
+      'baridimob': 'BaridiMob',
+      'ccp': 'CCP',
+      'bank': context.tr('tMethodBank'),
+    };
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -291,7 +323,7 @@ class _PayoutSheetState extends ConsumerState<_PayoutSheet> {
               Text(
                 context
                     .tr('tMinPayout')
-                    .replaceAll('{n}', formatAmount(minPayout)),
+                    .replaceAll('{n}', formatAmount(e.minimum)),
                 style: TextStyle(fontSize: 12, color: context.subText),
               ),
               const SizedBox(height: 16),
@@ -303,10 +335,10 @@ class _PayoutSheetState extends ConsumerState<_PayoutSheet> {
                 validator: (v) {
                   final n = int.tryParse((v ?? '').trim());
                   if (n == null) return context.tr('errRequired');
-                  if (n < minPayout) {
+                  if (n < e.minimum) {
                     return context
                         .tr('tMinPayout')
-                        .replaceAll('{n}', formatAmount(minPayout));
+                        .replaceAll('{n}', formatAmount(e.minimum));
                   }
                   if (n > balance) return context.tr('tAmountTooHigh');
                   return null;
@@ -321,11 +353,11 @@ class _PayoutSheetState extends ConsumerState<_PayoutSheet> {
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final m in methods)
+                  for (final m in methods.entries)
                     ChoiceChip(
-                      label: Text(m),
-                      selected: _method == m,
-                      onSelected: (_) => setState(() => _method = m),
+                      label: Text(m.value),
+                      selected: _method == m.key,
+                      onSelected: (_) => setState(() => _method = m.key),
                     ),
                 ],
               ),
@@ -343,8 +375,10 @@ class _PayoutSheetState extends ConsumerState<_PayoutSheet> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _submit,
-                  child: Text(context.tr('tRequestPayout')),
+                  onPressed: _busy ? null : _submit,
+                  child: _busy
+                      ? const ButtonSpinner()
+                      : Text(context.tr('tRequestPayout')),
                 ),
               ),
             ],

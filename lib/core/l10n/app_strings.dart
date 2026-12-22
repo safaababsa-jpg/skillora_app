@@ -315,6 +315,7 @@ class AppStrings {
       'newPasswordSubtitle': 'اختر كلمة مرور قوية لحسابك',
       'savePassword': 'حفظ كلمة المرور',
       'passwordUpdated': 'تم تحديث كلمة المرور',
+      'tPayoutRejected': 'مرفوض',
     },
     'en': {
       'appName': 'Skillora',
@@ -625,6 +626,7 @@ class AppStrings {
       'newPasswordSubtitle': 'Choose a strong password for your account',
       'savePassword': 'Save password',
       'passwordUpdated': 'Password updated',
+      'tPayoutRejected': 'Rejected',
     },
     'fr': {
       'appName': 'Skillora',
@@ -935,6 +937,7 @@ class AppStrings {
       'newPasswordSubtitle': 'Choisissez un mot de passe solide pour votre compte',
       'savePassword': 'Enregistrer le mot de passe',
       'passwordUpdated': 'Mot de passe mis à jour',
+      'tPayoutRejected': 'Refusé',
     },
   };
 

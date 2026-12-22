@@ -110,12 +110,14 @@ class Payout {
   final int amount;
   final int createdMs;
   final bool paid;
+  final bool rejected; // من السيرفر فقط
 
   const Payout({
     required this.id,
     required this.amount,
     required this.createdMs,
     required this.paid,
+    this.rejected = false,
   });
 
   Map<String, dynamic> toJson() =>

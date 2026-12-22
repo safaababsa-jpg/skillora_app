@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'earnings_provider.dart';
 import 'learning_provider.dart';
 import 'reviews_provider.dart';
 import 'teacher_provider.dart';
@@ -11,4 +12,5 @@ void resetUserData(WidgetRef ref) {
   ref.invalidate(reviewsProvider);
   ref.invalidate(teacherCoursesProvider);
   ref.invalidate(teacherStatsProvider);
+  ref.invalidate(earningsProvider);
 }
