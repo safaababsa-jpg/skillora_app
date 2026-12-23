@@ -139,6 +139,7 @@ class _Header extends StatelessWidget {
         children: [
           CourseThumb(
             categoryId: course.categoryId,
+            coverUrl: course.coverUrl,
             width: double.infinity,
             height: 230,
             radius: 0,

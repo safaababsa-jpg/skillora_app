@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_colors.dart';
 import '../../core/data/mock_data.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/models/course.dart';
+import '../../core/repositories/storage_repository.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/course_widgets.dart';
 
 /// الشاشة 15: ملف PDF بعلامة مائية باسم المشتري
-/// (صفحات تجريبية - نعرض ملفات حقيقية لاحقاً بدون زر تحميل)
+/// الدروس الحقيقية (من Supabase): رابط مؤقت يمنحه السيرفر للمشتري فقط.
+/// الدروس التجريبية: صفحات محاكاة.
 class PdfViewerScreen extends StatelessWidget {
   final Course course;
   final Lesson lesson;
@@ -22,7 +26,9 @@ class PdfViewerScreen extends StatelessWidget {
         leading: AppBackButton(fallback: '/course/${course.id}'),
         title: Text(lesson.title),
       ),
-      body: Column(
+      body: lesson.filePath != null
+          ? _RealPdfBody(lesson: lesson)
+          : Column(
         children: [
           Container(
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -189,6 +195,120 @@ class _Watermark extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// ملف PDF حقيقي: نجهّز رابطاً مؤقتاً ثم يفتحه المستخدم بضغطة
+class _RealPdfBody extends ConsumerStatefulWidget {
+  final Lesson lesson;
+  const _RealPdfBody({required this.lesson});
+
+  @override
+  ConsumerState<_RealPdfBody> createState() => _RealPdfBodyState();
+}
+
+class _RealPdfBodyState extends ConsumerState<_RealPdfBody> {
+  String? _url;
+  DateTime? _preparedAt;
+  bool _loading = true;
+  bool _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  Future<void> _prepare() async {
+    setState(() {
+      _loading = true;
+      _error = false;
+    });
+    final url = await ref
+        .read(storageRepositoryProvider)
+        .signedLessonUrl(widget.lesson.filePath!);
+    if (!mounted) return;
+    setState(() {
+      _url = url;
+      _preparedAt = DateTime.now();
+      _loading = false;
+      _error = url == null;
+    });
+  }
+
+  Future<void> _open() async {
+    // الرابط صالح 10 دقائق: نجدّده إن مضى وقت طويل
+    final age = DateTime.now().difference(_preparedAt ?? DateTime.now());
+    if (_url == null || age.inMinutes >= 8) {
+      await _prepare();
+      return;
+    }
+    final ok = await launchUrl(
+      Uri.parse(_url!),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok && mounted) setState(() => _error = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: primary.withValues(alpha: 0.10),
+              ),
+              child: Icon(Icons.picture_as_pdf_rounded, size: 48, color: primary),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              widget.lesson.title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              context.tr('pdfSecureNote'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: context.subText),
+            ),
+            if (_error) ...[
+              const SizedBox(height: 14),
+              Text(
+                context.tr('errGeneric'),
+                style: const TextStyle(color: AppColors.error),
+              ),
+            ],
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _loading ? null : (_error ? _prepare : _open),
+                icon: _loading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      )
+                    : Icon(_error ? Icons.refresh_rounded : Icons.open_in_new_rounded),
+                label: Text(
+                  context.tr(_loading ? 'pdfPreparing' : 'pdfOpen'),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

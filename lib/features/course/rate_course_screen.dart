@@ -112,6 +112,7 @@ class _RateCourseScreenState extends ConsumerState<RateCourseScreen> {
                       children: [
                         CourseThumb(
                           categoryId: course.categoryId,
+                          coverUrl: course.coverUrl,
                           width: 64,
                           height: 64,
                         ),

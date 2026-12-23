@@ -20,10 +20,12 @@ class CourseThumb extends StatelessWidget {
   final double? width;
   final double height;
   final double radius;
+  final String? coverUrl; // إن وُجد تُعرض الصورة بدل الأيقونة
 
   const CourseThumb({
     super.key,
     required this.categoryId,
+    this.coverUrl,
     this.width,
     this.height = 110,
     this.radius = 12,
@@ -44,26 +46,41 @@ class CourseThumb extends StatelessWidget {
             colors: [cat.color, Color.lerp(cat.color, Colors.black, 0.35)!],
           ),
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -height * 0.15,
-              top: -height * 0.15,
-              child: Container(
-                width: height * 0.7,
-                height: height * 0.7,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
-              ),
-            ),
-            Center(
-              child: Icon(cat.icon, color: Colors.white, size: height * 0.42),
-            ),
-          ],
-        ),
+        child: (coverUrl != null && coverUrl!.isNotEmpty)
+            ? Image.network(
+                coverUrl!,
+                fit: BoxFit.cover,
+                width: width,
+                height: height,
+                // أثناء التحميل أو عند الفشل تظهر الخلفية المتدرجة
+                errorBuilder: (_, __, ___) => _icon(cat),
+                loadingBuilder: (_, child, progress) =>
+                    progress == null ? child : _icon(cat),
+              )
+            : _icon(cat),
       ),
+    );
+  }
+
+  Widget _icon(Category cat) {
+    return Stack(
+      children: [
+        Positioned(
+          right: -height * 0.15,
+          top: -height * 0.15,
+          child: Container(
+            width: height * 0.7,
+            height: height * 0.7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.12),
+            ),
+          ),
+        ),
+        Center(
+          child: Icon(cat.icon, color: Colors.white, size: height * 0.42),
+        ),
+      ],
     );
   }
 }
@@ -155,6 +172,7 @@ class CourseCard extends StatelessWidget {
           children: [
             CourseThumb(
               categoryId: course.categoryId,
+              coverUrl: course.coverUrl,
               width: double.infinity,
               height: 110,
             ),
@@ -204,6 +222,7 @@ class CourseTile extends StatelessWidget {
           children: [
             CourseThumb(
               categoryId: course.categoryId,
+              coverUrl: course.coverUrl,
               width: 88,
               height: 88,
             ),

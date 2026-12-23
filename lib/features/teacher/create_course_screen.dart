@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../core/app_colors.dart';
 import '../../core/data/mock_data.dart';
 import '../../core/data/mock_teacher.dart';
@@ -9,6 +12,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/models/course.dart';
 import '../../core/providers/teacher_provider.dart';
 import '../../core/repositories/catalog_repository.dart';
+import '../../core/repositories/storage_repository.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/course_widgets.dart';
@@ -17,6 +21,15 @@ import '../../core/widgets/settings_buttons.dart';
 class _LessonDraft {
   final title = TextEditingController();
   LessonType type = LessonType.video;
+  Uint8List? fileBytes; // ملف PDF أو فيديو مختار (يُرفع عند الحفظ مع Supabase)
+  String? fileName;
+}
+
+/// ملف درس (PDF أو فيديو) ينتظر الرفع قبل إنشاء الدورة
+class _FileJob {
+  final Map<String, dynamic> lesson;
+  final _LessonDraft draft;
+  _FileJob(this.lesson, this.draft);
 }
 
 class _ChapterDraft {
@@ -39,8 +52,75 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
   final _price = TextEditingController();
   final _chapters = <_ChapterDraft>[_ChapterDraft()];
   String _categoryId = categories.first.id;
-  bool _hasCover = false; // محاكاة: رفع الصورة الحقيقي مع الباكند
+  Uint8List? _coverBytes; // الصورة المختارة (تُرفع عند الحفظ مع Supabase)
+  String _coverExt = 'jpg';
   bool _busy = false;
+
+  Future<void> _pickCover() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final tooBig = context.tr('coverTooBig');
+    final badType = context.tr('coverBadType');
+
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+
+    final ext = file.name.contains('.')
+        ? file.name.split('.').last.toLowerCase()
+        : 'jpg';
+    if (!StorageRepository.coverExtensions.contains(ext)) {
+      messenger.showSnackBar(SnackBar(content: Text(badType)));
+      return;
+    }
+    if (bytes.length > StorageRepository.maxCoverBytes) {
+      messenger.showSnackBar(SnackBar(content: Text(tooBig)));
+      return;
+    }
+    setState(() {
+      _coverBytes = bytes;
+      _coverExt = ext;
+    });
+  }
+
+  Future<void> _pickFile(_LessonDraft draft) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final isVideo = draft.type == LessonType.video;
+    final tooBig = context.tr(isVideo ? 'videoTooBig' : 'pdfTooBig');
+
+    final group = isVideo
+        ? XTypeGroup(
+            label: 'Video',
+            extensions: const ['mp4', 'webm'],
+            mimeTypes: const ['video/mp4', 'video/webm'],
+            uniformTypeIdentifiers: const ['public.mpeg-4', 'org.webmproject.webm'],
+          )
+        : XTypeGroup(
+            label: 'PDF',
+            extensions: const ['pdf'],
+            mimeTypes: const ['application/pdf'],
+            uniformTypeIdentifiers: const ['com.adobe.pdf'],
+          );
+    final file = await openFile(acceptedTypeGroups: [group]);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+
+    final limit =
+        isVideo ? StorageRepository.maxVideoBytes : StorageRepository.maxPdfBytes;
+    if (bytes.length > limit) {
+      messenger.showSnackBar(SnackBar(content: Text(tooBig)));
+      return;
+    }
+    setState(() {
+      draft.fileBytes = bytes;
+      draft.fileName = file.name;
+    });
+  }
 
   @override
   void dispose() {
@@ -81,6 +161,7 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
     if (repo.isConfigured) {
       // الفصول والدروس (نتجاهل الفارغ في المسودات)
       final chapters = <Map<String, dynamic>>[];
+      final fileJobs = <_FileJob>[];
       var lessonsCount = 0;
       for (final c in _chapters) {
         final title = c.title.text.trim();
@@ -89,14 +170,67 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
         for (final l in c.lessons) {
           final lt = l.title.text.trim();
           if (lt.isEmpty) continue;
+          // النشر يتطلب ملف PDF لكل درس من نوع PDF
+          if (publish && l.type == LessonType.pdf && l.fileBytes == null) {
+            messenger.showSnackBar(
+              SnackBar(content: Text(context.tr('pdfRequired'))),
+            );
+            return;
+          }
           // مدة افتراضية حتى مرحلة رفع الفيديو الحقيقي
-          lessons.add({'title': lt, 'type': l.type.name, 'minutes': 10});
+          final lessonMap = <String, dynamic>{
+            'title': lt,
+            'type': l.type.name,
+            'minutes': 10,
+          };
+          lessons.add(lessonMap);
+          if (l.type != LessonType.live && l.fileBytes != null) {
+            fileJobs.add(_FileJob(lessonMap, l));
+          }
         }
         lessonsCount += lessons.length;
         chapters.add({'title': title, 'lessons': lessons});
       }
 
       setState(() => _busy = true);
+
+      // رفع الغلاف أولاً (إن اختاره الأستاذ)
+      String? coverUrl;
+      if (_coverBytes != null) {
+        coverUrl = await ref
+            .read(storageRepositoryProvider)
+            .uploadCover(bytes: _coverBytes!, ext: _coverExt);
+        if (!mounted) return;
+        if (coverUrl == null) {
+          setState(() => _busy = false);
+          messenger.showSnackBar(
+            SnackBar(content: Text(context.tr('errGeneric'))),
+          );
+          return;
+        }
+      }
+
+      // رفع ملفات الدروس (PDF والفيديو) إلى المخزن الخاص
+      for (final job in fileJobs) {
+        final storage = ref.read(storageRepositoryProvider);
+        final bytes = job.draft.fileBytes!;
+        final path = job.draft.type == LessonType.video
+            ? await storage.uploadLessonVideo(
+                bytes: bytes,
+                ext: (job.draft.fileName ?? 'mp4').split('.').last,
+              )
+            : await storage.uploadLessonPdf(bytes: bytes);
+        if (!mounted) return;
+        if (path == null) {
+          setState(() => _busy = false);
+          messenger.showSnackBar(
+            SnackBar(content: Text(context.tr('errGeneric'))),
+          );
+          return;
+        }
+        job.lesson['file_path'] = path;
+      }
+
       final ok = await repo.createCourse(
         title: _title.text.trim(),
         description: _desc.text.trim(),
@@ -105,6 +239,7 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
         hours: lessonsCount * 10 > 60 ? (lessonsCount * 10 / 60).ceil() : 1,
         publish: publish,
         chapters: chapters,
+        coverUrl: coverUrl,
       );
       if (!mounted) return;
       setState(() => _busy = false);
@@ -140,7 +275,6 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cat = categoryById(_categoryId);
 
     return Scaffold(
       appBar: AppBar(
@@ -156,46 +290,59 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
             _Label(context.tr('tCover')),
             InkWell(
               borderRadius: BorderRadius.circular(16),
-              onTap: () => setState(() => _hasCover = !_hasCover),
+              onTap: _busy ? null : _pickCover,
               child: Container(
                 height: 150,
+                clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  gradient: _hasCover
-                      ? LinearGradient(
-                          colors: [
-                            cat.color,
-                            Color.lerp(cat.color, Colors.black, 0.35)!,
-                          ],
-                        )
-                      : null,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: _hasCover ? Colors.transparent : context.borderColor,
+                    color: _coverBytes != null
+                        ? Colors.transparent
+                        : context.borderColor,
                     width: 1.5,
                   ),
                 ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _hasCover
-                            ? Icons.check_circle_rounded
-                            : Icons.add_photo_alternate_outlined,
-                        size: 40,
-                        color: _hasCover ? Colors.white : context.subText,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        context.tr(_hasCover ? 'tCoverDone' : 'tCoverAdd'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: _hasCover ? Colors.white : context.subText,
+                child: _coverBytes != null
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.memory(_coverBytes!, fit: BoxFit.cover),
+                          const Positioned(
+                            top: 8,
+                            right: 8,
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: Colors.black54,
+                              child: Icon(
+                                Icons.edit_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 40,
+                              color: context.subText,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              context.tr('tCoverAdd'),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: context.subText,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
               ),
             ),
             _Label(context.tr('tCourseTitle')),
@@ -323,11 +470,37 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
                           child: Text(context.tr('tTypeLive')),
                         ),
                       ],
-                      onChanged: (v) => setState(
-                        () => ch.lessons[j].type = v ?? ch.lessons[j].type,
-                      ),
+                      onChanged: (v) => setState(() {
+                        final lesson = ch.lessons[j];
+                        if (v != null && v != lesson.type) {
+                          lesson.type = v;
+                          // الملف المختار يخص النوع السابق
+                          lesson.fileBytes = null;
+                          lesson.fileName = null;
+                        }
+                      }),
                     ),
                   ),
+                  if (ch.lessons[j].type != LessonType.live)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: ch.lessons[j].fileName ??
+                          context.tr(
+                            ch.lessons[j].type == LessonType.video
+                                ? 'videoPick'
+                                : 'pdfPick',
+                          ),
+                      icon: Icon(
+                        ch.lessons[j].fileBytes != null
+                            ? Icons.check_circle_rounded
+                            : Icons.attach_file_rounded,
+                        size: 22,
+                        color: ch.lessons[j].fileBytes != null
+                            ? AppColors.success
+                            : null,
+                      ),
+                      onPressed: () => _pickFile(ch.lessons[j]),
+                    ),
                   if (ch.lessons.length > 1)
                     IconButton(
                       visualDensity: VisualDensity.compact,

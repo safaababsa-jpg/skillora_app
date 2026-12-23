@@ -21,9 +21,9 @@ class CatalogRepository {
           .from('courses')
           .select(
             'id, title, teacher_name, category_id, price, old_price, hours, '
-            'rating, reviews_count, '
+            'rating, reviews_count, cover_url, '
             'chapters(id, title, position, '
-            'lessons(id, title, type, minutes, is_free, position))',
+            'lessons(id, title, type, minutes, is_free, position, file_path))',
           )
           .eq('published', true)
           .order('created_at', ascending: false)
@@ -45,6 +45,7 @@ class CatalogRepository {
             price: (r['price'] as num).toInt(),
             oldPrice: (r['old_price'] as num?)?.toInt(),
             hours: (r['hours'] as num?)?.toInt() ?? 0,
+            coverUrl: r['cover_url'] as String?,
           ),
         );
         chaptersByCourse[id] = _parseChapters(r['chapters']);
@@ -82,6 +83,7 @@ class CatalogRepository {
                 ),
                 minutes: (l['minutes'] as num?)?.toInt() ?? 0,
                 free: (l['is_free'] as bool?) ?? false,
+                filePath: l['file_path'] as String?,
               ),
           ],
         ),
@@ -124,6 +126,7 @@ class CatalogRepository {
     required int hours,
     required bool publish,
     required List<Map<String, dynamic>> chapters,
+    String? coverUrl,
   }) async {
     if (!isConfigured) return false;
     try {
@@ -137,6 +140,7 @@ class CatalogRepository {
             'price': price,
             'hours': hours,
             'published': publish,
+            'cover_url': coverUrl,
             'chapters': chapters,
           },
         },

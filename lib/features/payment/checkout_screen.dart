@@ -47,6 +47,7 @@ class CheckoutScreen extends ConsumerWidget {
                         children: [
                           CourseThumb(
                             categoryId: course.categoryId,
+                            coverUrl: course.coverUrl,
                             width: 84,
                             height: 84,
                           ),

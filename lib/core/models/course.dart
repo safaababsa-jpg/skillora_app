@@ -22,6 +22,7 @@ class Lesson {
   final LessonType type;
   final int minutes;
   final bool free; // درس مجاني للمعاينة
+  final String? filePath; // مسار الملف في المخزن الخاص (PDF)
 
   const Lesson({
     required this.id,
@@ -29,6 +30,7 @@ class Lesson {
     required this.type,
     this.minutes = 0,
     this.free = false,
+    this.filePath,
   });
 }
 
@@ -49,6 +51,7 @@ class Course {
   final int price; // بالدينار الجزائري
   final int? oldPrice;
   final int hours;
+  final String? coverUrl; // صورة الغلاف (من Supabase Storage)
 
   const Course({
     required this.id,
@@ -60,5 +63,6 @@ class Course {
     required this.price,
     required this.hours,
     this.oldPrice,
+    this.coverUrl,
   });
 }

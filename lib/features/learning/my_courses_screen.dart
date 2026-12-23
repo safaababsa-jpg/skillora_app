@@ -108,6 +108,7 @@ class _ProgressTile extends StatelessWidget {
           children: [
             CourseThumb(
               categoryId: course.categoryId,
+              coverUrl: course.coverUrl,
               width: 80,
               height: 80,
             ),
