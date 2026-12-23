@@ -58,6 +58,21 @@ class StorageRepository {
     }
   }
 
+  /// يحذف غلافاً قديماً من رابطه العام (محاولة فقط، يتجاهل الفشل)
+  Future<void> deleteCoverByUrl(String url) async {
+    if (!isRemote) return;
+    const marker = '/covers/';
+    final i = url.indexOf(marker);
+    if (i < 0) return;
+    final path = url.substring(i + marker.length).split('?').first;
+    if (path.isEmpty) return;
+    try {
+      await _db.storage.from('covers').remove([path]);
+    } catch (_) {
+      // لا يهم
+    }
+  }
+
   /// يرفع PDF إلى المخزن الخاص ويرجع مساره (وليس رابطاً عاماً)، أو null
   Future<String?> uploadLessonPdf({required Uint8List bytes}) async {
     if (!isRemote) return null;

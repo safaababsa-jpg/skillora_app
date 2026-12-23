@@ -327,6 +327,10 @@ class AppStrings {
       'videoPick': 'إرفاق فيديو (MP4 أو WEBM)',
       'videoTooBig': 'حجم الفيديو أكبر من 50 ميغابايت',
       'videoRetry': 'إعادة المحاولة',
+      'tEditCourse': 'تعديل الدورة',
+      'tSaveChanges': 'حفظ التعديلات',
+      'tChangesSaved': 'تم حفظ التعديلات',
+      'tCourseNotFound': 'الدورة غير موجودة',
     },
     'en': {
       'appName': 'Skillora',
@@ -649,6 +653,10 @@ class AppStrings {
       'videoPick': 'Attach a video (MP4 or WEBM)',
       'videoTooBig': 'The video is larger than 50 MB',
       'videoRetry': 'Try again',
+      'tEditCourse': 'Edit course',
+      'tSaveChanges': 'Save changes',
+      'tChangesSaved': 'Changes saved',
+      'tCourseNotFound': 'Course not found',
     },
     'fr': {
       'appName': 'Skillora',
@@ -971,6 +979,10 @@ class AppStrings {
       'videoPick': 'Joindre une vidéo (MP4 ou WEBM)',
       'videoTooBig': 'La vidéo dépasse 50 Mo',
       'videoRetry': 'Réessayer',
+      'tEditCourse': 'Modifier le cours',
+      'tSaveChanges': 'Enregistrer les modifications',
+      'tChangesSaved': 'Modifications enregistrées',
+      'tCourseNotFound': 'Cours introuvable',
     },
   };
 

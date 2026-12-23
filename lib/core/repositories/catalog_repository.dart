@@ -5,6 +5,25 @@ import '../data/mock_data.dart';
 import '../data/mock_teacher.dart';
 import '../models/course.dart';
 
+/// بيانات دورة لشاشة التعديل
+class CourseEditData {
+  final String id;
+  final String title;
+  final String description;
+  final String categoryId;
+  final int price;
+  final String? coverUrl;
+
+  const CourseEditData({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.categoryId,
+    required this.price,
+    this.coverUrl,
+  });
+}
+
 /// طبقة الكتالوج: الدورات والفصول والدروس من Supabase.
 /// بدون إعدادات Supabase (أو إذا فشل الاتصال) يبقى الكتالوج التجريبي.
 class CatalogRepository {
@@ -98,7 +117,9 @@ class CatalogRepository {
       if (uid == null) return null;
       final rows = await _db
           .from('courses')
-          .select('id, title, category_id, price, students_count, published')
+          .select(
+            'id, title, category_id, price, students_count, published, cover_url',
+          )
           .eq('teacher_id', uid)
           .order('created_at', ascending: false);
       return [
@@ -110,6 +131,7 @@ class CatalogRepository {
             price: (r['price'] as num).toInt(),
             students: (r['students_count'] as num?)?.toInt() ?? 0,
             published: r['published'] as bool,
+            coverUrl: r['cover_url'] as String?,
           ),
       ];
     } catch (_) {
@@ -145,6 +167,54 @@ class CatalogRepository {
           },
         },
       );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// بيانات دورة الأستاذ للتعديل (RLS: دوراته فقط). null = غير موجودة.
+  Future<CourseEditData?> fetchForEdit(String id) async {
+    if (!isConfigured) return null;
+    try {
+      final r = await _db
+          .from('courses')
+          .select('id, title, description, category_id, price, cover_url')
+          .eq('id', id)
+          .eq('teacher_id', _db.auth.currentUser?.id ?? '')
+          .maybeSingle();
+      if (r == null) return null;
+      return CourseEditData(
+        id: r['id'] as String,
+        title: r['title'] as String,
+        description: (r['description'] as String?) ?? '',
+        categoryId: r['category_id'] as String,
+        price: (r['price'] as num).toInt(),
+        coverUrl: r['cover_url'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// تعديل بيانات الدورة. [coverUrl] يُرسل فقط إذا تغيّر الغلاف.
+  Future<bool> updateCourse({
+    required String id,
+    required String title,
+    required String description,
+    required String categoryId,
+    required int price,
+    String? coverUrl,
+  }) async {
+    if (!isConfigured) return false;
+    try {
+      await _db.from('courses').update({
+        'title': title,
+        'description': description,
+        'category_id': categoryId,
+        'price': price,
+        if (coverUrl != null) 'cover_url': coverUrl,
+      }).eq('id', id);
       return true;
     } catch (_) {
       return false;

@@ -51,6 +51,21 @@ class TeacherCoursesNotifier extends Notifier<List<TeacherCourse>> {
 
   void add(TeacherCourse course) => _save([course, ...state]);
 
+  /// تعديل دورة محلياً (الوضع التجريبي)
+  void updateLocal(
+    String id, {
+    required String title,
+    required String categoryId,
+    required int price,
+  }) =>
+      _save([
+        for (final c in state)
+          if (c.id == id)
+            c.copyWith(title: title, categoryId: categoryId, price: price)
+          else
+            c,
+      ]);
+
   /// تحميل دورات الأستاذ من السيرفر
   Future<void> refreshFromServer() async {
     final list = await ref.read(catalogRepositoryProvider).fetchMyCourses();

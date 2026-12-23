@@ -36,6 +36,7 @@ class TeacherCourse {
   final int price;
   final int students;
   final bool published;
+  final String? coverUrl; // من السيرفر فقط
 
   const TeacherCourse({
     required this.id,
@@ -44,15 +45,23 @@ class TeacherCourse {
     required this.price,
     required this.students,
     required this.published,
+    this.coverUrl,
   });
 
-  TeacherCourse copyWith({bool? published}) => TeacherCourse(
+  TeacherCourse copyWith({
+    bool? published,
+    String? title,
+    String? categoryId,
+    int? price,
+  }) =>
+      TeacherCourse(
         id: id,
-        title: title,
-        categoryId: categoryId,
-        price: price,
+        title: title ?? this.title,
+        categoryId: categoryId ?? this.categoryId,
+        price: price ?? this.price,
         students: students,
         published: published ?? this.published,
+        coverUrl: coverUrl,
       );
 
   Map<String, dynamic> toJson() => {

@@ -63,6 +63,7 @@ class TeacherCourseTile extends ConsumerWidget {
         children: [
           CourseThumb(
             categoryId: course.categoryId,
+            coverUrl: course.coverUrl,
             width: 72,
             height: 72,
           ),
@@ -121,6 +122,12 @@ class TeacherCourseTile extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: context.tr('tEditCourse'),
+            icon: const Icon(Icons.edit_outlined, size: 22),
+            onPressed: () => context.push('/teacher/edit/${course.id}'),
           ),
           Switch(
             value: course.published,
