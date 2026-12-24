@@ -28,6 +28,7 @@ import '../../features/shell/main_shell.dart';
 import '../../features/teacher/create_course_screen.dart';
 import '../../features/teacher/earnings_screen.dart';
 import '../../features/teacher/edit_course_screen.dart';
+import '../../features/teacher/manage_content_screen.dart';
 import '../../features/teacher/students_screen.dart';
 import '../../features/teacher/teacher_courses_screen.dart';
 import '../../features/teacher/teacher_home_screen.dart';
@@ -145,6 +146,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/teacher/create',
       builder: (_, __) => const CreateCourseScreen(),
+    ),
+    GoRoute(
+      path: '/teacher/content/:id',
+      builder: (_, state) =>
+          ManageContentScreen(courseId: state.pathParameters['id'] ?? ''),
     ),
     GoRoute(
       path: '/teacher/edit/:id',

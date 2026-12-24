@@ -268,6 +268,16 @@ class _EditCourseScreenState extends ConsumerState<EditCourseScreen> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             validator: Validators.required(context),
           ),
+          if (_remote) ...[
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: _saving
+                  ? null
+                  : () => context.push('/teacher/content/${widget.courseId}'),
+              icon: const Icon(Icons.video_library_outlined),
+              label: Text(context.tr('tManageContent')),
+            ),
+          ],
           const SizedBox(height: 28),
           ElevatedButton(
             onPressed: _saving ? null : _save,

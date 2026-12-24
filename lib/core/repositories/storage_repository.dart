@@ -73,6 +73,18 @@ class StorageRepository {
     }
   }
 
+  /// يحذف ملف درس من المخزن الخاص (محاولة فقط، يتجاهل الفشل)
+  Future<void> deleteLessonFile(String path, {required bool video}) async {
+    if (!isRemote) return;
+    try {
+      await _db.storage
+          .from(video ? 'lesson-videos' : 'lesson-files')
+          .remove([path]);
+    } catch (_) {
+      // لا يهم
+    }
+  }
+
   /// يرفع PDF إلى المخزن الخاص ويرجع مساره (وليس رابطاً عاماً)، أو null
   Future<String?> uploadLessonPdf({required Uint8List bytes}) async {
     if (!isRemote) return null;
