@@ -343,7 +343,7 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
                           ],
                         ),
                       ),
-              ),
+              )
             ),
             _Label(context.tr('tCourseTitle')),
             TextFormField(
