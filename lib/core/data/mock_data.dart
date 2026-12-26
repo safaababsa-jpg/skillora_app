@@ -295,13 +295,35 @@ const mockCourses = <Course>[
 List<Course> courses = List<Course>.of(mockCourses);
 Map<String, List<Chapter>> _chaptersByCourse = {};
 
-void setCatalog(List<Course> list, Map<String, List<Chapter>> chapters) {
+/// دورات اشتراها المستخدم ثم أُلغي نشرها: لا تظهر في القوائم لكن تبقى متاحة له
+List<Course> ownedCourses = [];
+
+/// كل الدورات المعروفة (المنشورة + المشتراة غير المنشورة) - لقوائم «دوراتي»
+List<Course> get knownCourses => [
+      ...courses,
+      ...ownedCourses.where((o) => !courses.any((c) => c.id == o.id)),
+    ];
+
+void setCatalog(
+  List<Course> list,
+  Map<String, List<Chapter>> chapters, {
+  List<Course> owned = const [],
+  Map<String, List<Chapter>> ownedChapters = const {},
+}) {
   courses = list;
-  _chaptersByCourse = chapters;
+  ownedCourses = owned;
+  _chaptersByCourse = {...chapters, ...ownedChapters};
 }
 
-Course courseById(String id) =>
-    courses.firstWhere((c) => c.id == id, orElse: () => courses.first);
+Course courseById(String id) {
+  for (final c in courses) {
+    if (c.id == id) return c;
+  }
+  for (final c in ownedCourses) {
+    if (c.id == id) return c;
+  }
+  return courses.first;
+}
 
 /// فصول ودروس تجريبية (نفسها لكل الدورات حالياً)
 const sampleChapters = <Chapter>[

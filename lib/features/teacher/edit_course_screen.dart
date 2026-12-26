@@ -7,8 +7,10 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/app_colors.dart';
 import '../../core/data/mock_data.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/models/course.dart';
 import '../../core/providers/teacher_provider.dart';
 import '../../core/repositories/catalog_repository.dart';
+import '../../core/repositories/content_repository.dart';
 import '../../core/repositories/storage_repository.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_back_button.dart';
@@ -190,6 +192,85 @@ class _EditCourseScreenState extends ConsumerState<EditCourseScreen> {
     }
   }
 
+  Future<void> _delete() async {
+    if (_saving) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final err = context.tr('errGeneric');
+    final hasBuyersMsg = context.tr('tCourseHasBuyers');
+    final okMsg = context.tr('tCourseDeleted');
+
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        content: Text(
+          context
+              .tr('tDeleteCourseQ')
+              .replaceAll('{n}', _title.text.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(context.tr('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: Text(context.tr('tDelete')),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+
+    setState(() => _saving = true);
+    if (_remote) {
+      final catalog = ref.read(catalogRepositoryProvider);
+
+      // الدورة التي لها مشتركون لا تُحذف
+      final buyers = await catalog.hasBuyers(widget.courseId);
+      if (!mounted) return;
+      if (buyers != false) {
+        setState(() => _saving = false);
+        messenger.showSnackBar(
+          SnackBar(content: Text(buyers == true ? hasBuyersMsg : err)),
+        );
+        return;
+      }
+
+      // نجمع مسارات الملفات قبل الحذف لننظّفها بعده
+      final content =
+          await ref.read(contentRepositoryProvider).fetchContent(widget.courseId);
+      final ok = await catalog.deleteCourse(widget.courseId);
+      if (!mounted) return;
+      if (!ok) {
+        setState(() => _saving = false);
+        messenger.showSnackBar(SnackBar(content: Text(err)));
+        return;
+      }
+
+      final storage = ref.read(storageRepositoryProvider);
+      if (_coverUrl != null) await storage.deleteCoverByUrl(_coverUrl!);
+      for (final ch in content ?? const <ContentChapter>[]) {
+        for (final l in ch.lessons) {
+          if (l.filePath != null) {
+            await storage.deleteLessonFile(
+              l.filePath!,
+              video: l.type == LessonType.video,
+            );
+          }
+        }
+      }
+      await ref.read(teacherCoursesProvider.notifier).refreshFromServer();
+      await CatalogRepository.loadCatalog();
+      if (!mounted) return;
+    } else {
+      ref.read(teacherCoursesProvider.notifier).removeLocal(widget.courseId);
+    }
+
+    messenger.showSnackBar(SnackBar(content: Text(okMsg)));
+    context.go('/teacher/courses');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -284,6 +365,13 @@ class _EditCourseScreenState extends ConsumerState<EditCourseScreen> {
             child: _saving
                 ? const ButtonSpinner()
                 : Text(context.tr('tSaveChanges')),
+          ),
+          const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: _saving ? null : _delete,
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
+            label: Text(context.tr('tDeleteCourse')),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
           ),
         ],
       ),

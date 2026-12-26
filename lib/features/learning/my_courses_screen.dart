@@ -23,7 +23,7 @@ class _MyCoursesScreenState extends ConsumerState<MyCoursesScreen> {
   @override
   Widget build(BuildContext context) {
     final learning = ref.watch(learningProvider);
-    final mine = courses.where((c) => learning.isPurchased(c.id)).toList();
+    final mine = knownCourses.where((c) => learning.isPurchased(c.id)).toList();
     final inProgress =
         mine.where((c) => !learning.isCompleted(c.id)).toList();
     final certs = mine.where((c) => learning.isCompleted(c.id)).toList();

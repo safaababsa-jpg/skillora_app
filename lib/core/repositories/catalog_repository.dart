@@ -31,46 +31,76 @@ class CatalogRepository {
 
   SupabaseClient get _db => Supabase.instance.client;
 
+  static const _courseFields =
+      'id, title, teacher_name, category_id, price, old_price, hours, '
+      'rating, reviews_count, cover_url, ';
+  static const _chaptersTree = 'chapters(id, title, position, '
+      'lessons(id, title, type, minutes, is_free, position, file_path))';
+
+  static Course _courseFrom(Map<String, dynamic> r) => Course(
+        id: r['id'] as String,
+        title: r['title'] as String,
+        teacher: (r['teacher_name'] as String?) ?? '',
+        categoryId: r['category_id'] as String,
+        rating: (r['rating'] as num?)?.toDouble() ?? 0,
+        reviews: (r['reviews_count'] as num?)?.toInt() ?? 0,
+        price: (r['price'] as num).toInt(),
+        oldPrice: (r['old_price'] as num?)?.toInt(),
+        hours: (r['hours'] as num?)?.toInt() ?? 0,
+        coverUrl: r['cover_url'] as String?,
+      );
+
   /// تحميل الدورات المنشورة مع فصولها ودروسها (يُستدعى عند بدء التطبيق).
+  /// وللمستخدم المسجّل: دورات اشتراها ثم أُلغي نشرها، فتبقى متاحة له.
   /// إذا كانت قاعدة البيانات فارغة يبقى الكتالوج التجريبي للعرض.
   static Future<void> loadCatalog() async {
     if (!SupabaseConfig.isConfigured) return;
     try {
-      final rows = await Supabase.instance.client
+      final client = Supabase.instance.client;
+      final rows = await client
           .from('courses')
-          .select(
-            'id, title, teacher_name, category_id, price, old_price, hours, '
-            'rating, reviews_count, cover_url, '
-            'chapters(id, title, position, '
-            'lessons(id, title, type, minutes, is_free, position, file_path))',
-          )
+          .select('$_courseFields$_chaptersTree')
           .eq('published', true)
           .order('created_at', ascending: false)
           .timeout(const Duration(seconds: 8));
 
       final list = <Course>[];
       final chaptersByCourse = <String, List<Chapter>>{};
-
       for (final r in rows) {
-        final id = r['id'] as String;
-        list.add(
-          Course(
-            id: id,
-            title: r['title'] as String,
-            teacher: (r['teacher_name'] as String?) ?? '',
-            categoryId: r['category_id'] as String,
-            rating: (r['rating'] as num?)?.toDouble() ?? 0,
-            reviews: (r['reviews_count'] as num?)?.toInt() ?? 0,
-            price: (r['price'] as num).toInt(),
-            oldPrice: (r['old_price'] as num?)?.toInt(),
-            hours: (r['hours'] as num?)?.toInt() ?? 0,
-            coverUrl: r['cover_url'] as String?,
-          ),
-        );
-        chaptersByCourse[id] = _parseChapters(r['chapters']);
+        list.add(_courseFrom(r));
+        chaptersByCourse[r['id'] as String] = _parseChapters(r['chapters']);
+      }
+      if (list.isEmpty) return;
+
+      final owned = <Course>[];
+      final ownedChapters = <String, List<Chapter>>{};
+      final uid = client.auth.currentUser?.id;
+      if (uid != null) {
+        try {
+          final bought = await client
+              .from('purchases')
+              .select('courses($_courseFields published, $_chaptersTree)')
+              .eq('user_id', uid)
+              .timeout(const Duration(seconds: 8));
+          for (final b in bought) {
+            final c = b['courses'];
+            if (c is! Map) continue;
+            final m = Map<String, dynamic>.from(c);
+            if (m['published'] == true) continue; // موجودة في الكتالوج أصلاً
+            owned.add(_courseFrom(m));
+            ownedChapters[m['id'] as String] = _parseChapters(m['chapters']);
+          }
+        } catch (_) {
+          // لا يؤثر على الكتالوج الأساسي
+        }
       }
 
-      if (list.isNotEmpty) setCatalog(list, chaptersByCourse);
+      setCatalog(
+        list,
+        chaptersByCourse,
+        owned: owned,
+        ownedChapters: ownedChapters,
+      );
     } catch (_) {
       // نبقي الكتالوج الحالي (تجريبي)
     }
@@ -215,6 +245,33 @@ class CatalogRepository {
         'price': price,
         if (coverUrl != null) 'cover_url': coverUrl,
       }).eq('id', id);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// هل للدورة مشتركون؟ null = تعذّر التحقق
+  Future<bool?> hasBuyers(String courseId) async {
+    if (!isConfigured) return null;
+    try {
+      final rows = await _db
+          .from('purchases')
+          .select('id')
+          .eq('course_id', courseId)
+          .limit(1);
+      return rows.isNotEmpty;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// حذف الدورة نهائياً (فصولها ودروسها تُحذف تلقائياً).
+  /// السيرفر يرفض إن كان لها مشتركون.
+  Future<bool> deleteCourse(String courseId) async {
+    if (!isConfigured) return false;
+    try {
+      await _db.from('courses').delete().eq('id', courseId);
       return true;
     } catch (_) {
       return false;

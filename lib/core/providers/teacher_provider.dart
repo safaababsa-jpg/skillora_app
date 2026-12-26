@@ -51,6 +51,12 @@ class TeacherCoursesNotifier extends Notifier<List<TeacherCourse>> {
 
   void add(TeacherCourse course) => _save([course, ...state]);
 
+  /// حذف دورة محلياً (الوضع التجريبي)
+  void removeLocal(String id) => _save([
+        for (final c in state)
+          if (c.id != id) c,
+      ]);
+
   /// تعديل دورة محلياً (الوضع التجريبي)
   void updateLocal(
     String id, {

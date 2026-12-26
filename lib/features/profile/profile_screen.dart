@@ -24,7 +24,7 @@ class ProfileScreen extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final primary = Theme.of(context).colorScheme.primary;
 
-    final mine = courses.where((c) => learning.isPurchased(c.id)).toList();
+    final mine = knownCourses.where((c) => learning.isPurchased(c.id)).toList();
     final done = mine.where((c) => learning.isCompleted(c.id)).length;
 
     final isTeacher = ref.watch(roleProvider) == 'teacher';

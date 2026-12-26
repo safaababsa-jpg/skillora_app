@@ -342,6 +342,10 @@ class AppStrings {
       'tFileRequired': 'اختاري الملف أولاً',
       'tDelete': 'حذف',
       'tSave': 'حفظ',
+      'tDeleteCourse': 'حذف الدورة',
+      'tDeleteCourseQ': 'حذف الدورة «{n}» نهائياً مع كل فصولها ودروسها وملفاتها؟ لا يمكن التراجع.',
+      'tCourseHasBuyers': 'لا يمكن حذف دورة لها مشتركون. ألغي نشرها بدلاً من ذلك، ويبقى الوصول للمشتركين الحاليين.',
+      'tCourseDeleted': 'تم حذف الدورة',
     },
     'en': {
       'appName': 'Skillora',
@@ -679,6 +683,10 @@ class AppStrings {
       'tFileRequired': 'Please choose the file first',
       'tDelete': 'Delete',
       'tSave': 'Save',
+      'tDeleteCourse': 'Delete course',
+      'tDeleteCourseQ': 'Permanently delete "{n}" with all its chapters, lessons and files? This cannot be undone.',
+      'tCourseHasBuyers': 'A course with students cannot be deleted. Unpublish it instead: current students keep their access.',
+      'tCourseDeleted': 'Course deleted',
     },
     'fr': {
       'appName': 'Skillora',
@@ -1016,6 +1024,10 @@ class AppStrings {
       'tFileRequired': "Choisissez d'abord le fichier",
       'tDelete': 'Supprimer',
       'tSave': 'Enregistrer',
+      'tDeleteCourse': 'Supprimer le cours',
+      'tDeleteCourseQ': 'Supprimer définitivement « {n} » avec ses chapitres, leçons et fichiers ? Action irréversible.',
+      'tCourseHasBuyers': "Un cours avec des étudiants ne peut pas être supprimé. Dépubliez-le : les étudiants actuels gardent l'accès.",
+      'tCourseDeleted': 'Cours supprimé',
     },
   };
 
