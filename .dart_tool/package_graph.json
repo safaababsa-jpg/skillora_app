@@ -253,7 +253,6 @@
       "dependencies": [
         "characters",
         "collection",
-        "listen",
         "material_color_utilities",
         "meta",
         "sky_engine",
@@ -381,7 +380,7 @@
     },
     {
       "name": "test_api",
-      "version": "0.7.14",
+      "version": "0.7.12",
       "dependencies": [
         "async",
         "boolean_selector",
@@ -903,13 +902,6 @@
       ]
     },
     {
-      "name": "listen",
-      "version": "1.0.1",
-      "dependencies": [
-        "meta"
-      ]
-    },
-    {
       "name": "characters",
       "version": "1.4.1",
       "dependencies": []
@@ -1384,7 +1376,7 @@
     },
     {
       "name": "petitparser",
-      "version": "7.4.0",
+      "version": "7.1.0",
       "dependencies": [
         "collection",
         "meta"

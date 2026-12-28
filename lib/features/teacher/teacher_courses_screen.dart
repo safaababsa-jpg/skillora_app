@@ -5,6 +5,7 @@ import '../../core/app_colors.dart';
 import '../../core/data/mock_teacher.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/teacher_provider.dart';
+import '../../core/repositories/verification_repository.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
 import '../../core/widgets/state_widgets.dart';
@@ -131,7 +132,18 @@ class TeacherCourseTile extends ConsumerWidget {
           ),
           Switch(
             value: course.published,
-            onChanged: (_) async {
+            onChanged: (publish) async {
+              final verif = ref.read(verificationRepositoryProvider);
+              if (publish && verif.isRemote) {
+                final info = await verif.fetchMine();
+                if (!context.mounted) return;
+                if (info != null && info.status != 'approved') {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(context.tr('tNeedVerification'))),
+                  );
+                  return;
+                }
+              }
               final ok = await ref
                   .read(teacherCoursesProvider.notifier)
                   .togglePublished(course.id);

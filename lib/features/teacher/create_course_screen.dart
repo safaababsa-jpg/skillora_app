@@ -13,6 +13,7 @@ import '../../core/models/course.dart';
 import '../../core/providers/teacher_provider.dart';
 import '../../core/repositories/catalog_repository.dart';
 import '../../core/repositories/storage_repository.dart';
+import '../../core/repositories/verification_repository.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/course_widgets.dart';
@@ -159,6 +160,25 @@ class _CreateCourseScreenState extends ConsumerState<CreateCourseScreen> {
 
     final repo = ref.read(catalogRepositoryProvider);
     if (repo.isConfigured) {
+      // النشر للموثَّقين فقط (والسيرفر يفحص أيضاً)
+      if (publish) {
+        setState(() => _busy = true);
+        final info =
+            await ref.read(verificationRepositoryProvider).fetchMine();
+        if (!mounted) return;
+        setState(() => _busy = false);
+        if (info?.status != 'approved') {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                context.tr(info == null ? 'errGeneric' : 'tNeedVerification'),
+              ),
+            ),
+          );
+          return;
+        }
+      }
+
       // الفصول والدروس (نتجاهل الفارغ في المسودات)
       final chapters = <Map<String, dynamic>>[];
       final fileJobs = <_FileJob>[];

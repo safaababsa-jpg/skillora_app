@@ -1,22 +1,76 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_colors.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/verification_provider.dart';
+import '../../core/repositories/verification_repository.dart';
 import '../../core/widgets/app_back_button.dart';
+import '../../core/widgets/button_spinner.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
 import '../../core/widgets/state_widgets.dart';
 
 /// الشاشة 30: توثيق الأستاذ (شهادة جامعية + هوية + وثيقة مهنية)
-class VerificationScreen extends ConsumerWidget {
+class VerificationScreen extends ConsumerStatefulWidget {
   const VerificationScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<VerificationScreen> createState() => _VerificationScreenState();
+}
+
+class _VerificationScreenState extends ConsumerState<VerificationScreen> {
+  bool _busy = false;
+
+  void _show(String key) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(context.tr(key))));
+
+  Future<void> _pick(int i) async {
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(
+          label: 'Documents',
+          extensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+          mimeTypes: [
+            'image/jpeg',
+            'image/png',
+            'image/webp',
+            'application/pdf',
+          ],
+          uniformTypeIdentifiers: ['public.image', 'com.adobe.pdf'],
+        ),
+      ],
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    final ext = file.name.split('.').last.toLowerCase();
+    if (!VerificationRepository.extensions.contains(ext)) {
+      return _show('tDocBadType');
+    }
+    if (bytes.length > VerificationRepository.maxDocBytes) {
+      return _show('tDocTooBig');
+    }
+    ref.read(verificationProvider.notifier).pickDocument(
+          i,
+          PickedDoc(bytes: bytes, ext: ext, name: file.name),
+        );
+  }
+
+  Future<void> _submit() async {
+    setState(() => _busy = true);
+    final ok = await ref.read(verificationProvider.notifier).submit();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) _show('errGeneric');
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final v = ref.watch(verificationProvider);
     final notifier = ref.read(verificationProvider.notifier);
+    final remote = ref.read(verificationRepositoryProvider).isRemote;
     final docs = [
       (Icons.school_rounded, context.tr('tDocUniversity')),
       (Icons.badge_rounded, context.tr('tDocId')),
@@ -29,7 +83,12 @@ class VerificationScreen extends ConsumerWidget {
         title: Text(context.tr('tVerifyTitle')),
         actions: const [LanguageButton(), ThemeButton()],
       ),
-      body: ListView(
+      body: RefreshIndicator(
+        onRefresh: () async {
+          if (remote) await notifier.refreshFromServer();
+        },
+        child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
           AnimatedSwitcher(
@@ -39,22 +98,31 @@ class VerificationScreen extends ConsumerWidget {
               child: _StatusCard(status: v.status),
             ),
           ),
+          if (v.status == VerifStatus.rejected && v.rejectReason != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              '${context.tr('tRejectReasonLabel')} ${context.tr(v.rejectReason!)}',
+              style: const TextStyle(color: AppColors.error, fontSize: 13),
+            ),
+          ],
           const SizedBox(height: 20),
           for (var i = 0; i < docs.length; i++) ...[
             _DocTile(
               icon: docs[i].$1,
               title: docs[i].$2,
               picked: v.docs[i],
-              enabled: v.editable,
-              onTap: () => notifier.togglePick(i),
+              enabled: v.editable && !_busy,
+              onTap: () => remote ? _pick(i) : notifier.togglePick(i),
             ),
             const SizedBox(height: 10),
           ],
           if (v.editable) ...[
             const SizedBox(height: 10),
             ElevatedButton(
-              onPressed: v.allPicked ? notifier.submit : null,
-              child: Text(context.tr('tSubmitVerify')),
+              onPressed: v.allPicked && !_busy ? _submit : null,
+              child: _busy
+                  ? const ButtonSpinner()
+                  : Text(context.tr('tSubmitVerify')),
             ),
           ],
           const SizedBox(height: 14),
@@ -63,7 +131,7 @@ class VerificationScreen extends ConsumerWidget {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11.5, color: context.subText),
           ),
-          if (kDebugMode && v.status == VerifStatus.review) ...[
+          if (kDebugMode && !remote && v.status == VerifStatus.review) ...[
             const SizedBox(height: 20),
             Text(
               context.tr('tSimulate'),
@@ -91,6 +159,7 @@ class VerificationScreen extends ConsumerWidget {
             ),
           ],
         ],
+        ),
       ),
     );
   }
