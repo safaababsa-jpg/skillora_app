@@ -17,10 +17,9 @@ Future<void> main() async {
   // الباكند الحقيقي (إذا لم تُمرَّر المفاتيح يشتغل الوضع التجريبي)
   if (SupabaseConfig.isConfigured) {
     await Supabase.initialize(
-      url: 'https://ztdcmrixjfrqmagixxlp.supabase.co',
-       publishableKey: 'sb_publishable_8q-wWyDpsKuUoGOoQc7LtQ_N_f3HgKX',
-  );
-      
+      url: SupabaseConfig.url,
+      anonKey: SupabaseConfig.anonKey,
+    );
   }
 
   runApp(
@@ -59,5 +58,3 @@ class SkilloraApp extends ConsumerWidget {
     );
   }
 }
-
-

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../repositories/verification_repository.dart';
 import 'settings_provider.dart';
 
 /// حالات توثيق الأستاذ
@@ -16,23 +17,49 @@ String verifLabelKey(VerifStatus s) => switch (s) {
 class VerificationState {
   final VerifStatus status;
   final List<bool> docs; // [شهادة جامعية، هوية، وثيقة مهنية]
+  final String? rejectReason; // سبب الرفض من المدير
 
-  const VerificationState({required this.status, required this.docs});
+  const VerificationState({
+    required this.status,
+    required this.docs,
+    this.rejectReason,
+  });
 
   bool get allPicked => docs.every((d) => d);
   bool get editable =>
       status == VerifStatus.none || status == VerifStatus.rejected;
 
-  VerificationState copyWith({VerifStatus? status, List<bool>? docs}) =>
-      VerificationState(status: status ?? this.status, docs: docs ?? this.docs);
+  VerificationState copyWith({
+    VerifStatus? status,
+    List<bool>? docs,
+    String? rejectReason,
+    bool clearReason = false,
+  }) =>
+      VerificationState(
+        status: status ?? this.status,
+        docs: docs ?? this.docs,
+        rejectReason: clearReason ? null : (rejectReason ?? this.rejectReason),
+      );
 }
 
-/// ملاحظة: اختيار الملفات هنا محاكاة. الرفع الحقيقي والفحص الذكي مع الباكند.
+/// مع Supabase: الوثائق تُرفع إلى مخزن خاص والحالة من السيرفر (يقرّرها المدير).
+/// بدونه: محاكاة محلية كما كانت.
 class VerificationNotifier extends Notifier<VerificationState> {
   SharedPreferences get _prefs => ref.read(sharedPrefsProvider);
+  VerificationRepository get _repo => ref.read(verificationRepositoryProvider);
+
+  // الوثائق المختارة (تبقى في الذاكرة حتى الإرسال)
+  final List<PickedDoc?> _picked = [null, null, null];
 
   @override
   VerificationState build() {
+    if (_repo.isRemote) {
+      Future.microtask(refreshFromServer);
+      return const VerificationState(
+        status: VerifStatus.none,
+        docs: [false, false, false],
+      );
+    }
     final name = _prefs.getString('verif_status') ?? 'none';
     final raw = _prefs.getString('verif_docs') ?? '000';
     return VerificationState(
@@ -50,6 +77,29 @@ class VerificationNotifier extends Notifier<VerificationState> {
     state = s;
   }
 
+  static VerifStatus _fromServer(String s) => switch (s) {
+        'pending' => VerifStatus.review,
+        'approved' => VerifStatus.approved,
+        'flagged' => VerifStatus.flagged,
+        'rejected' => VerifStatus.rejected,
+        _ => VerifStatus.none,
+      };
+
+  /// تحميل حالة الطلب من السيرفر
+  Future<void> refreshFromServer() async {
+    final info = await _repo.fetchMine();
+    if (info == null) return;
+    final status = _fromServer(info.status);
+    final editable = status == VerifStatus.none || status == VerifStatus.rejected;
+    state = VerificationState(
+      status: status,
+      // بعد التقديم تُعتبر الوثائق الثلاث مرفوعة، وقبله حسب ما اختاره الأستاذ
+      docs: [for (var i = 0; i < 3; i++) editable ? _picked[i] != null : true],
+      rejectReason: status == VerifStatus.rejected ? info.rejectReason : null,
+    );
+  }
+
+  /// الوضع التجريبي: تبديل اختيار وثيقة (محاكاة)
   void togglePick(int i) {
     if (!state.editable) return;
     final d = [...state.docs];
@@ -57,11 +107,45 @@ class VerificationNotifier extends Notifier<VerificationState> {
     _save(state.copyWith(docs: d));
   }
 
-  void submit() {
-    if (!state.editable || !state.allPicked) return;
-    _save(state.copyWith(status: VerifStatus.review));
+  /// مع Supabase: اختيار ملف حقيقي للوثيقة رقم [i]
+  void pickDocument(int i, PickedDoc doc) {
+    if (!state.editable) return;
+    _picked[i] = doc;
+    final d = [...state.docs];
+    d[i] = true;
+    state = state.copyWith(docs: d);
   }
 
+  /// يرجع false إذا فشل الرفع أو التقديم
+  Future<bool> submit() async {
+    if (!state.editable || !state.allPicked) return false;
+
+    if (!_repo.isRemote) {
+      _save(state.copyWith(status: VerifStatus.review));
+      return true;
+    }
+
+    final paths = <String>[];
+    for (final doc in _picked) {
+      if (doc == null) return false;
+      final path = await _repo.uploadDoc(doc);
+      if (path == null) return false;
+      paths.add(path);
+    }
+    final ok = await _repo.submit(paths);
+    if (!ok) return false;
+    for (var i = 0; i < _picked.length; i++) {
+      _picked[i] = null;
+    }
+    state = state.copyWith(
+      status: VerifStatus.review,
+      docs: [true, true, true],
+      clearReason: true,
+    );
+    return true;
+  }
+
+  /// محاكاة الحالة (للتجربة فقط في الوضع التجريبي)
   void setStatus(VerifStatus s) {
     _save(state.copyWith(
       status: s,
