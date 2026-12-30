@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "847143906948",
+    "project_id": "skillora-app-adee1",
+    "storage_bucket": "skillora-app-adee1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:847143906948:android:555915379f3a49a5225cd1",
+        "android_client_info": {
+          "package_name": "com.safa.academy.skillora_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA8L-M5Mv37gZvEqwuazcp6Da8ep2m5AGU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
