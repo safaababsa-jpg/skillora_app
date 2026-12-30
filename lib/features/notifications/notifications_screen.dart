@@ -6,6 +6,9 @@ import '../../core/data/mock_data.dart';
 import '../../core/data/mock_notifications.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/notifications_provider.dart';
+import '../../core/providers/earnings_provider.dart';
+import '../../core/providers/teacher_stats_provider.dart';
+import '../../core/providers/verification_provider.dart';
 import '../../core/widgets/course_widgets.dart';
 import '../../core/widgets/settings_buttons.dart';
 import '../../core/widgets/state_widgets.dart';
@@ -23,14 +26,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   int _tab = 0;
 
   @override
+  void initState() {
+    super.initState();
+    Future.microtask(
+      () => ref.read(notificationsProvider.notifier).refresh(),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final read = ref.watch(readNotificationsProvider);
-    final items = mockNotifications.where((n) {
+    final all = ref.watch(notificationsProvider);
+    final items = all.where((n) {
       if (_tab == 1) return !n.isOffer;
       if (_tab == 2) return n.isOffer;
       return true;
     }).toList();
-    final hasUnread = mockNotifications.any((n) => !read.contains(n.id));
+    final hasUnread = all.any((n) => !read.contains(n.id));
 
     return Scaffold(
       appBar: AppBar(
@@ -77,20 +89,31 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           else
             const SizedBox(height: 8),
           Expanded(
-            child: items.isEmpty
-                ? EmptyState(
-                    icon: Icons.notifications_none_rounded,
-                    text: context.tr('noNotifications'),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) => _NotificationTile(
-                      item: items[i],
-                      unread: !read.contains(items[i].id),
+            child: RefreshIndicator(
+              onRefresh: () =>
+                  ref.read(notificationsProvider.notifier).refresh(),
+              child: items.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: 100),
+                        EmptyState(
+                          icon: Icons.notifications_none_rounded,
+                          text: context.tr('noNotifications'),
+                        ),
+                      ],
+                    )
+                  : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) => _NotificationTile(
+                        item: items[i],
+                        unread: !read.contains(items[i].id),
+                      ),
                     ),
-                  ),
+            ),
           ),
         ],
       ),
@@ -116,15 +139,34 @@ class _NotificationTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     var body = context.tr(item.bodyKey);
-    if (item.courseId != null) {
-      body = body.replaceAll('{c}', courseById(item.courseId!).title);
+    final course = item.courseTitle ??
+        (item.courseId == null ? null : courseById(item.courseId!).title);
+    if (course != null) body = body.replaceAll('{c}', course);
+    if (item.amount != null) {
+      body = body.replaceAll('{a}', '${item.amount} ${context.tr('currency')}');
+    }
+    if (item.reasonKey != null) {
+      body = body.replaceAll('{r}', context.tr(item.reasonKey!));
     }
 
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
         ref.read(readNotificationsProvider.notifier).markRead(item.id);
-        if (item.route != null) context.push(item.route!);
+        final route = item.route;
+        if (route == null) return;
+        // حدّث بيانات الشاشة المقصودة قبل فتحها
+        if (route == '/teacher/verify') ref.invalidate(verificationProvider);
+        if (route == '/teacher/earnings') ref.invalidate(earningsProvider);
+        if (route == '/teacher/students') {
+          ref.invalidate(teacherStatsProvider);
+        }
+        // تبويبات الأستاذ تُفتح بـ go
+        if (route == '/teacher/students' || route == '/teacher/earnings') {
+          context.go(route);
+        } else {
+          context.push(route);
+        }
       },
       child: Container(
         padding: const EdgeInsets.all(14),

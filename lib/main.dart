@@ -9,6 +9,7 @@ import 'core/config/supabase_config.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/router/app_router.dart';
+import 'core/services/push_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,9 @@ Future<void> main() async {
       anonKey: SupabaseConfig.anonKey,
     );
   }
+
+  // إشعارات الهاتف (Android فقط)
+  await initPush();
 
   runApp(
     ProviderScope(
@@ -36,6 +40,7 @@ class SkilloraApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    ref.watch(pushProvider);
 
     return MaterialApp.router(
       title: 'Skillora',
