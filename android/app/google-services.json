@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "926712108432",
+    "project_id": "taskmangerapp-227e2",
+    "storage_bucket": "taskmangerapp-227e2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:926712108432:android:b63afff8e9a66cca4c0f15",
+        "android_client_info": {
+          "package_name": "com.example.task_manager_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "926712108432-75dvnsel06mcca7d5ungqfeaucqq4js1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6F2XkF5s0a70k7_-Zz_wUgr0rjV1jfq8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "926712108432-75dvnsel06mcca7d5ungqfeaucqq4js1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:926712108432:android:c7a7356f9f5a41a64c0f15",
+        "android_client_info": {
+          "package_name": "com.safa.academy.skillora_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "926712108432-75dvnsel06mcca7d5ungqfeaucqq4js1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6F2XkF5s0a70k7_-Zz_wUgr0rjV1jfq8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "926712108432-75dvnsel06mcca7d5ungqfeaucqq4js1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

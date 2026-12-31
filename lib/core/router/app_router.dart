@@ -139,6 +139,10 @@ final appRouter = GoRouter(
       ],
     ),
     GoRoute(
+      path: '/teacher/notifications',
+      builder: (_, __) => const NotificationsScreen(),
+    ),
+    GoRoute(
       path: '/teacher/verify',
       builder: (_, __) => const VerificationScreen(),
     ),

@@ -7,6 +7,7 @@ import '../../core/data/mock_teacher.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/teacher_provider.dart';
 import '../../core/providers/teacher_stats_provider.dart';
+import '../../core/providers/notifications_provider.dart';
 import '../../core/repositories/teacher_repository.dart';
 import '../../core/repositories/auth_repository.dart';
 import '../../core/providers/verification_provider.dart';
@@ -35,7 +36,11 @@ class TeacherHomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(context.tr('tNavHome')),
-        actions: const [LanguageButton(), ThemeButton()],
+        actions: const [
+          _NotificationsBell(),
+          LanguageButton(),
+          ThemeButton(),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => Future.wait([
@@ -227,6 +232,24 @@ class _StatCard extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: context.subText),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// جرس الإشعارات مع عدد غير المقروء
+class _NotificationsBell extends ConsumerWidget {
+  const _NotificationsBell();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(unreadCountProvider);
+    return IconButton(
+      onPressed: () => context.push('/teacher/notifications'),
+      icon: Badge(
+        isLabelVisible: unread > 0,
+        label: Text('$unread'),
+        child: const Icon(Icons.notifications_outlined),
       ),
     );
   }

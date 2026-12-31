@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 
-/// إشعار تجريبي - يتبدل ببيانات السيرفر (FCM) لاحقاً.
+/// إشعار تجريبي - يتبدل ببيانات السيرفر (مع Supabase).
 class AppNotification {
   final String id;
   final String titleKey;
@@ -12,6 +12,11 @@ class AppNotification {
   final int minutesAgo;
   final String? courseId;
   final String? route; // الوجهة عند الضغط
+  // حقول تأتي من السيرفر
+  final String? courseTitle;
+  final String? amount;
+  final String? reasonKey;
+  final bool isRead;
 
   const AppNotification({
     required this.id,
@@ -23,6 +28,10 @@ class AppNotification {
     this.isOffer = false,
     this.courseId,
     this.route,
+    this.courseTitle,
+    this.amount,
+    this.reasonKey,
+    this.isRead = false,
   });
 }
 
