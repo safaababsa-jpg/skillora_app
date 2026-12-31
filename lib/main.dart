@@ -1,4 +1,6 @@
 import 'package:go_router/go_router.dart';
+import 'package:skillora_app/core/data/mock_data.dart';
+import 'package:skillora_app/core/models/course.dart';
 import '../../features/admin/admin_screen.dart';
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
@@ -7,9 +9,6 @@ import '../../features/auth/otp_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/course/course_details_screen.dart';
 import '../../features/course/live_screen.dart';
-import '../../features/course/live_sessions_screen.dart';
-import '../config/supabase_config.dart';
-import '../repositories/learning_repository.dart';
 import '../../features/course/pdf_viewer_screen.dart';
 import '../../features/course/rate_course_screen.dart';
 import '../../features/course/video_lesson_screen.dart';
@@ -17,7 +16,6 @@ import '../../features/home/categories_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/home/search_screen.dart';
 import '../../features/learning/certificate_screen.dart';
-import '../../features/learning/verify_certificate_screen.dart';
 import '../../features/learning/course_progress_screen.dart';
 import '../../features/learning/my_courses_screen.dart';
 import '../../features/onboarding/account_type_screen.dart';
@@ -26,9 +24,7 @@ import '../../features/notifications/notifications_screen.dart';
 import '../../features/onboarding/splash_screen.dart';
 import '../../features/payment/checkout_screen.dart';
 import '../../features/payment/payment_method_screen.dart';
-import '../../features/payment/payments_list.dart';
 import '../../features/payment/payment_success_screen.dart';
-import '../../features/profile/account_settings_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/shell/main_shell.dart';
 import '../../features/teacher/create_course_screen.dart';
@@ -152,21 +148,6 @@ final appRouter = GoRouter(
       path: '/teacher/verify',
       builder: (_, __) => const VerificationScreen(),
     ),
-    GoRoute(path: '/payments', builder: (_, __) => const MyPaymentsScreen()),
-    GoRoute(
-      path: '/verify',
-      builder: (_, __) => const VerifyCertificateScreen(),
-    ),
-    GoRoute(
-      path: '/verify/:code',
-      builder: (_, state) =>
-          VerifyCertificateScreen(code: state.pathParameters['code']),
-    ),
-    GoRoute(path: '/lives', builder: (_, __) => const LiveSessionsScreen()),
-    GoRoute(
-      path: '/account',
-      builder: (_, __) => const AccountSettingsScreen(),
-    ),
     GoRoute(path: '/admin', builder: (_, __) => const AdminScreen()),
     GoRoute(
       path: '/teacher/create',
@@ -208,10 +189,7 @@ final appRouter = GoRouter(
           case LessonType.pdf:
             return PdfViewerScreen(course: course, lesson: lesson);
           case LessonType.live:
-            // الدورة الحقيقية: قائمة الحصص المبرمجة
-            return SupabaseConfig.isConfigured && isServerId(course.id)
-                ? LiveSessionsScreen(courseId: course.id)
-                : LiveScreen(course: course, lesson: lesson);
+            return LiveScreen(course: course, lesson: lesson);
         }
       },
     ),
